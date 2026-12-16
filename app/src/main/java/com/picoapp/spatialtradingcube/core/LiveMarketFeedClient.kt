@@ -1,6 +1,7 @@
 package com.picoapp.spatialtradingcube.core
 
 import com.picoapp.spatialtradingcube.contract.KlineSeriesData
+import com.picoapp.spatialtradingcube.contract.KlineTimeframe
 import com.picoapp.spatialtradingcube.contract.LiveFeedSource
 import com.picoapp.spatialtradingcube.contract.LiveQuoteData
 import com.picoapp.spatialtradingcube.contract.OrderBookLevel
@@ -54,7 +55,19 @@ class LiveMarketFeedClient(
         return parseTencentQuoteResponse(raw)
     }
 
-    fun fetchTencentKline(symbol: String, liveQuote: LiveQuoteData? = null): KlineSeriesData? {
+    /**
+     * Fetch Tencent Finance OHLCV K-lines for US/HK/CN equities.
+     *
+     * Tencent's intraday minute endpoint is not reliable enough to parse across all three
+     * markets, so we keep the well-defined daily K-line endpoint and label the series
+     * honestly as `"60D"` regardless of the requested display timeframe. This avoids ever
+     * presenting daily bars as if they were 15m/1H/4H candles.
+     */
+    fun fetchTencentKline(
+        symbol: String,
+        liveQuote: LiveQuoteData? = null,
+        timeframe: KlineTimeframe = KlineTimeframe.M15,
+    ): KlineSeriesData? {
         val url = tencentKlineUrl(symbol) ?: return null
         val raw = runCatching {
             performGet(url, StandardCharsets.UTF_8)
@@ -64,23 +77,24 @@ class LiveMarketFeedClient(
         val merged = mergeLiveQuoteIntoLatestBar(parsed, liveQuote)
         return KlineIndicatorCalculator.buildSeries(
             symbol = symbol,
-            timeframe = "60D",
+            timeframe = TENCENT_DAY_SERIES_TIMEFRAME,
             bars = merged,
             source = LiveFeedSource.LIVE_TENCENT,
         )
     }
 
     /**
-     * Fetch 60 × 15m crypto K-lines + derived live quote from OKX (primary), falling back
-     * seamlessly to Gate.io backup if OKX fails.
+     * Fetch 60 crypto K-lines for [timeframe] + derived live quote from OKX (primary),
+     * falling back seamlessly to Gate.io backup if OKX fails.
      */
     fun fetchCryptoKlineAndQuote(
         symbol: String,
+        timeframe: KlineTimeframe = KlineTimeframe.M15,
         includeOrderBook: Boolean = (symbol == "BTC-USDT"),
     ): Pair<KlineSeriesData, LiveQuoteData>? {
         // 1. Primary: OKX Public V5
         val okxRaw = runCatching {
-            performGet(okxCandlesUrl(symbol), StandardCharsets.UTF_8)
+            performGet(okxCandlesUrl(symbol, timeframe.okxBar), StandardCharsets.UTF_8)
         }.getOrNull()
         val okxBars = okxRaw?.let { parseOkxCandlesJson(it) }.orEmpty()
         if (okxBars.isNotEmpty()) {
@@ -94,7 +108,7 @@ class LiveMarketFeedClient(
             }
             val series = KlineIndicatorCalculator.buildSeries(
                 symbol = symbol,
-                timeframe = "15m",
+                timeframe = timeframe.code,
                 bars = okxBars,
                 source = LiveFeedSource.LIVE_OKX,
             )
@@ -104,13 +118,13 @@ class LiveMarketFeedClient(
 
         // 2. Backup: Gate.io Public V4
         val gateRaw = runCatching {
-            performGet(gateCandlesUrl(symbol), StandardCharsets.UTF_8)
+            performGet(gateCandlesUrl(symbol, timeframe.gateInterval), StandardCharsets.UTF_8)
         }.getOrNull()
         val gateBars = gateRaw?.let { parseGateCandlesJson(it) }.orEmpty()
         if (gateBars.isNotEmpty()) {
             val series = KlineIndicatorCalculator.buildSeries(
                 symbol = symbol,
-                timeframe = "15m",
+                timeframe = timeframe.code,
                 bars = gateBars,
                 source = LiveFeedSource.LIVE_GATE,
             )
@@ -122,12 +136,24 @@ class LiveMarketFeedClient(
     }
 
     /**
+     * Backwards-compatible V5 overload: `fetchCryptoKlineAndQuote(symbol, includeOrderBook)`.
+     * Prefer passing an explicit [KlineTimeframe].
+     */
+    fun fetchCryptoKlineAndQuote(
+        symbol: String,
+        includeOrderBook: Boolean,
+    ): Pair<KlineSeriesData, LiveQuoteData>? =
+        fetchCryptoKlineAndQuote(symbol, KlineTimeframe.M15, includeOrderBook)
+
+    /**
      * Fast priority hero fetch on startup (~500ms): fetches the 3 featured hero monoliths
      * (`BTC-USDT` OKX, `NVDA` Tencent, `00700.HK` Tencent) + all 8 Tencent real-time quotes concurrently
      * so the very first rendered frame shows 100% live OKX + Tencent 60-candle K-lines!
      */
-    fun fetchPriorityHeroBatch(): LiveMarketBatchResult =
-        fetchAllLiveKlinesAndQuotes(PRIORITY_HERO_SYMBOLS)
+    fun fetchPriorityHeroBatch(
+        timeframe: KlineTimeframe = KlineTimeframe.M15,
+    ): LiveMarketBatchResult =
+        fetchAllLiveKlinesAndQuotes(PRIORITY_HERO_SYMBOLS, timeframe)
 
     /**
      * Concurrently fetch real 60-bar K-lines & live quotes for all requested symbols (bounded 6-thread pool).
@@ -135,6 +161,7 @@ class LiveMarketFeedClient(
      */
     fun fetchAllLiveKlinesAndQuotes(
         symbols: List<String> = MarketSimulatorEngine.PRO_WATCHLIST,
+        timeframe: KlineTimeframe = KlineTimeframe.M15,
     ): LiveMarketBatchResult {
         val startedMs = System.currentTimeMillis()
         val quotes = LinkedHashMap<String, LiveQuoteData>(symbols.size)
@@ -153,11 +180,15 @@ class LiveMarketFeedClient(
                     Callable<Pair<KlineSeriesData?, LiveQuoteData?>> {
                         runCatching {
                             if (sym in CRYPTO_SYMBOLS) {
-                                fetchCryptoKlineAndQuote(sym, includeOrderBook = (sym == "BTC-USDT"))
+                                fetchCryptoKlineAndQuote(
+                                    symbol = sym,
+                                    timeframe = timeframe,
+                                    includeOrderBook = (sym == "BTC-USDT"),
+                                )
                                     ?.let { (s, q) -> s to q }
                                     ?: (null to null)
                             } else {
-                                val s = fetchTencentKline(sym, tencentQuotes[sym])
+                                val s = fetchTencentKline(sym, tencentQuotes[sym], timeframe)
                                 val q = tencentQuotes[sym] ?: s?.let {
                                     deriveQuoteFromBars(sym, it.bars, LiveFeedSource.LIVE_TENCENT)
                                 }
@@ -217,7 +248,13 @@ class LiveMarketFeedClient(
         runCatching { merged.putAll(fetchTencentQuotes()) }
         var cryptoLive = 0
         for (sym in CRYPTO_SYMBOLS) {
-            val pair = runCatching { fetchCryptoKlineAndQuote(sym, includeOrderBook = (sym == "BTC-USDT")) }.getOrNull()
+            val pair = runCatching {
+                fetchCryptoKlineAndQuote(
+                    symbol = sym,
+                    timeframe = KlineTimeframe.M15,
+                    includeOrderBook = (sym == "BTC-USDT"),
+                )
+            }.getOrNull()
             if (pair != null) {
                 merged[sym] = pair.second
                 cryptoLive += 1
@@ -308,6 +345,7 @@ class LiveMarketFeedClient(
     companion object {
         const val DEFAULT_TIMEOUT_MS: Int = 4_000
         const val USER_AGENT: String = "HoloDesk3D-SpatialVault/5.0 (ReadOnlyMarketViz)"
+        const val TENCENT_DAY_SERIES_TIMEFRAME: String = "60D"
 
         val GBK_CHARSET: Charset = runCatching { Charset.forName("GBK") }.getOrDefault(StandardCharsets.UTF_8)
         private val TIME_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneOffset.UTC)

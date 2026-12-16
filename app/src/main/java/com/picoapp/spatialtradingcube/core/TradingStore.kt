@@ -2,21 +2,26 @@ package com.picoapp.spatialtradingcube.core
 
 import com.picoapp.spatialtradingcube.contract.AlertTriggerEvent
 import com.picoapp.spatialtradingcube.contract.AlertTriggerType
+import com.picoapp.spatialtradingcube.contract.AIAnomalyBrief
 import com.picoapp.spatialtradingcube.contract.AnomalyKind
 import com.picoapp.spatialtradingcube.contract.AssetManifest
+import com.picoapp.spatialtradingcube.contract.COMPLIANCE_DISCLAIMER_EN
 import com.picoapp.spatialtradingcube.contract.CubeFaceId
 import com.picoapp.spatialtradingcube.contract.CubeSpatialState
 import com.picoapp.spatialtradingcube.contract.GazeLodMode
 import com.picoapp.spatialtradingcube.contract.HighTechMode
 import com.picoapp.spatialtradingcube.contract.KlineSeriesData
+import com.picoapp.spatialtradingcube.contract.KlineTimeframe
 import com.picoapp.spatialtradingcube.contract.LiveFeedSource
 import com.picoapp.spatialtradingcube.contract.LiveQuoteData
 import com.picoapp.spatialtradingcube.contract.OrderBookSnapshot3D
 import com.picoapp.spatialtradingcube.contract.Quat4
 import com.picoapp.spatialtradingcube.contract.SculptureMode
+import com.picoapp.spatialtradingcube.contract.SpatialContainerIds
 import com.picoapp.spatialtradingcube.contract.SpatialArtTheme
 import com.picoapp.spatialtradingcube.contract.SpatialAudioCue
 import com.picoapp.spatialtradingcube.contract.SubscriptionTier
+import com.picoapp.spatialtradingcube.contract.TechnicalSignalReport
 import com.picoapp.spatialtradingcube.contract.TradingAction
 import com.picoapp.spatialtradingcube.contract.TradingConstants
 import com.picoapp.spatialtradingcube.contract.TradingUiState
@@ -38,6 +43,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -92,6 +98,8 @@ class TradingStore(
 
     private var tickerJob: Job? = null
     private var liveFeedJob: Job? = null
+    private var timeframeRefetchJob: Job? = null
+    private var feedScope: CoroutineScope? = null
 
     init {
         val persisted = runCatching { persistence?.load() }.getOrNull()
@@ -130,6 +138,15 @@ class TradingStore(
         val leftSnap = initialSnapshots["BTC-USDT"] ?: simulator.tickSymbol("BTC-USDT")
         val rightSnap = initialSnapshots["NVDA"] ?: simulator.tickSymbol("NVDA")
         val quota = aiService.getQuotaStatus(initialTier)
+        val initialSignals = initialSlots.associate { slot ->
+            slot.symbol to TechnicalSignalAnalyzer.analyze(
+                symbol = slot.symbol,
+                timeframe = KlineTimeframe.M15,
+                series = initialKlines[slot.symbol],
+                livePrice = slot.price,
+                change24hPct = slot.change24hPct,
+            )
+        }
 
         val restoredMode = persisted?.presentationMode ?: VaultPresentationMode.DESK_SCULPTURE
         val restoredTheme = persisted?.artTheme ?: SpatialArtTheme.TITANIUM_VAULT
@@ -186,6 +203,7 @@ class TradingStore(
             artTheme = restoredTheme,
             sculptureMode = restoredSculptureMode,
             highTechMode = restoredHighTechMode,
+            technicalSignals = initialSignals,
         )
         _state = MutableStateFlow(initial)
         state = _state.asStateFlow()
@@ -214,11 +232,16 @@ class TradingStore(
      * 3. Polls continuously every `livePollIntervalMs` (default 5s)
      */
     fun startLiveFeedPolling(scope: CoroutineScope) {
+        feedScope = scope
         liveFeedJob?.cancel()
         liveFeedJob = scope.launch(Dispatchers.IO) {
             // Stage 1: Fast priority batch so hero monoliths show real OKX + Tencent 60-candle K-lines within ~1s
-            val priority = runCatching { liveFeedClient.fetchPriorityHeroBatch() }.getOrNull()
-            if (priority != null && (priority.quotes.isNotEmpty() || priority.klineSeries.isNotEmpty())) {
+            val priorityTimeframe = _state.value.selectedTimeframe
+            val priority = runCatching { liveFeedClient.fetchPriorityHeroBatch(priorityTimeframe) }.getOrNull()
+            if (priority != null &&
+                _state.value.selectedTimeframe == priorityTimeframe &&
+                (priority.quotes.isNotEmpty() || priority.klineSeries.isNotEmpty())
+            ) {
                 println(
                     "[LiveMarketFeed] priority sync: quotes=${priority.quotes.size} klines=${priority.klineSeries.size} " +
                         "sources=${priority.klineSeries.values.map { "${it.symbol}:${it.liveSource.name}(${it.bars.size})" }}"
@@ -234,8 +257,11 @@ class TradingStore(
 
             // Stage 2: Full 12-slot live 60-candle fetch, then steady polling loop
             while (isActive) {
-                val full = runCatching { liveFeedClient.fetchAllLiveKlinesAndQuotes() }.getOrNull()
-                if (full != null) {
+                val timeframe = _state.value.selectedTimeframe
+                val full = runCatching {
+                    liveFeedClient.fetchAllLiveKlinesAndQuotes(timeframe = timeframe)
+                }.getOrNull()
+                if (full != null && _state.value.selectedTimeframe == timeframe) {
                     println(
                         "[LiveMarketFeed] full sync: quotes=${full.quotes.size} klines=${full.klineSeries.size} " +
                             "sources=${full.klineSeries.values.map { "${it.symbol}:${it.liveSource.name}(${it.bars.size})" }}"
@@ -256,8 +282,11 @@ class TradingStore(
     fun stopTicker() {
         tickerJob?.cancel()
         tickerJob = null
+        timeframeRefetchJob?.cancel()
+        timeframeRefetchJob = null
         liveFeedJob?.cancel()
         liveFeedJob = null
+        feedScope = null
     }
 
     /**
@@ -318,6 +347,38 @@ class TradingStore(
         for (event in result.alertEvents) {
             _alertEventFlow.tryEmit(event)
         }
+
+        // Multi-timeframe switch: asynchronously refetch live K-lines using the existing feed scope.
+        if (action is TradingAction.SetKlineTimeframe) {
+            triggerTimeframeRefetch(action.timeframe)
+        }
+    }
+
+    /**
+     * Refetch live K-lines for [timeframe] using the store's existing live feed scope.
+     * No-op when the store has not been started (pure-JVM tests) and never throws offline.
+     */
+    private fun triggerTimeframeRefetch(timeframe: KlineTimeframe) {
+        val scope = feedScope ?: return
+        if (!scope.isActive) return
+        timeframeRefetchJob?.cancel()
+        timeframeRefetchJob = scope.launch(Dispatchers.IO) {
+            val batch = runCatching {
+                liveFeedClient.fetchAllLiveKlinesAndQuotes(
+                    symbols = MarketSimulatorEngine.PRO_WATCHLIST,
+                    timeframe = timeframe,
+                )
+            }.getOrNull() ?: return@launch
+            if (batch.quotes.isEmpty() && batch.klineSeries.isEmpty()) return@launch
+            if (_state.value.selectedTimeframe != timeframe) return@launch
+            dispatch(
+                TradingAction.ApplyLiveFeedBatch(
+                    updates = batch.quotes,
+                    syncedAtMs = batch.fetchedAtMs,
+                    klineSeries = batch.klineSeries,
+                )
+            )
+        }
     }
 
     private data class ReduceResult(
@@ -373,15 +434,15 @@ class TradingStore(
         is TradingAction.SetSculptureMode -> handleSetSculptureMode(state, action.mode)
         is TradingAction.SetHighTechMode -> handleSetHighTechMode(state, action.mode)
 
-        // V10 Shared Space Multi-Window (contract stubs — implemented by worker-core)
-        is TradingAction.SetKlineTimeframe,
-        is TradingAction.OpenVolumetricWindow,
-        is TradingAction.CloseVolumetricWindow,
-        is TradingAction.SetOverheadRowPreset,
-        is TradingAction.SetIntelWindowOpen,
-        is TradingAction.SetImmersiveHallActive,
-        is TradingAction.AddQuickPriceAlert,
-        is TradingAction.TriggerSymbolBreakoutDemo -> ReduceResult(state)
+        // V10 Shared Space Multi-Window, Multi-Timeframe & Technical Attribution
+        is TradingAction.SetKlineTimeframe -> handleSetKlineTimeframe(state, action.timeframe)
+        is TradingAction.OpenVolumetricWindow -> handleOpenVolumetricWindow(state, action.symbol)
+        is TradingAction.CloseVolumetricWindow -> handleCloseVolumetricWindow(state, action.symbol)
+        is TradingAction.SetOverheadRowPreset -> handleSetOverheadRowPreset(state, action.symbols)
+        is TradingAction.SetIntelWindowOpen -> handleSetIntelWindowOpen(state, action.open)
+        is TradingAction.SetImmersiveHallActive -> handleSetImmersiveHallActive(state, action.active)
+        is TradingAction.AddQuickPriceAlert -> handleAddQuickPriceAlert(state, action)
+        is TradingAction.TriggerSymbolBreakoutDemo -> handleTriggerSymbolBreakoutDemo(state, action.symbol)
     }
 
     // -------------------------------------------------------------------------
@@ -642,6 +703,7 @@ class TradingStore(
                 state.copy(
                     liveFeedSummary = summary,
                     feedConnected = true,
+                    technicalSignals = recomputeTechnicalSignals(state),
                 )
             )
         }
@@ -698,6 +760,11 @@ class TradingStore(
                 lastLiveSyncMs = syncedAtMs,
                 feedConnected = true,
                 ringBufferWrites = simulator.getAggregateWrites(updatedSnapshots.keys),
+                technicalSignals = recomputeTechnicalSignals(
+                    state = state,
+                    klines = mergedKlines,
+                    slots = updatedSlots,
+                ),
             )
         )
     }
@@ -712,6 +779,226 @@ class TradingStore(
         syncedAtMs = syncedAtMs,
         incomingKlines = seriesBatch,
     )
+
+    // -------------------------------------------------------------------------
+    // V10 Shared Space Multi-Window, Multi-Timeframe & Technical Attribution
+    // -------------------------------------------------------------------------
+
+    private fun handleSetKlineTimeframe(
+        state: TradingUiState,
+        timeframe: KlineTimeframe,
+    ): ReduceResult {
+        val updated = state.copy(
+            selectedTimeframe = timeframe,
+            technicalSignals = recomputeTechnicalSignals(state, timeframe = timeframe),
+        )
+        return ReduceResult(updated)
+    }
+
+    private fun handleOpenVolumetricWindow(
+        state: TradingUiState,
+        symbol: String,
+    ): ReduceResult {
+        val target = symbol.trim()
+        if (target.isEmpty()) return ReduceResult(state)
+
+        val existing = state.openVolumetricSymbols
+        val nextSymbols = if (target in existing) {
+            existing
+        } else {
+            val appended = existing + target
+            if (appended.size > SpatialContainerIds.MAX_VOLUMETRIC_WINDOWS) {
+                appended.takeLast(SpatialContainerIds.MAX_VOLUMETRIC_WINDOWS)
+            } else {
+                appended
+            }
+        }
+        val slotIndex = state.vaultSlots.indexOfFirst { it.symbol == target }
+        return ReduceResult(
+            state.copy(
+                openVolumetricSymbols = nextSymbols,
+                activeSlotIndex = if (slotIndex >= 0) slotIndex else state.activeSlotIndex,
+            )
+        )
+    }
+
+    private fun handleCloseVolumetricWindow(
+        state: TradingUiState,
+        symbol: String,
+    ): ReduceResult {
+        val target = symbol.trim()
+        if (state.openVolumetricSymbols.none { it == target }) return ReduceResult(state)
+        return ReduceResult(
+            state.copy(openVolumetricSymbols = state.openVolumetricSymbols.filterNot { it == target })
+        )
+    }
+
+    private fun handleSetOverheadRowPreset(
+        state: TradingUiState,
+        symbols: List<String>,
+    ): ReduceResult = ReduceResult(
+        state.copy(
+            openVolumetricSymbols = symbols.take(SpatialContainerIds.MAX_VOLUMETRIC_WINDOWS),
+        )
+    )
+
+    private fun handleSetIntelWindowOpen(state: TradingUiState, open: Boolean): ReduceResult =
+        ReduceResult(state.copy(intelWindowOpen = open))
+
+    private fun handleSetImmersiveHallActive(state: TradingUiState, active: Boolean): ReduceResult =
+        ReduceResult(state.copy(immersiveHallActive = active))
+
+    private fun handleAddQuickPriceAlert(
+        state: TradingUiState,
+        action: TradingAction.AddQuickPriceAlert,
+    ): ReduceResult {
+        val symbol = action.symbol.trim()
+        if (symbol.isEmpty()) return ReduceResult(state)
+
+        val pctOffset = if (action.pctOffset.isFinite()) action.pctOffset else 0.0
+        val basePrice = resolveSlotPrice(state, symbol)
+        if (!basePrice.isFinite() || basePrice <= 0.0) return ReduceResult(state)
+
+        val targetPrice = basePrice * (1.0 + pctOffset)
+        if (!targetPrice.isFinite() || targetPrice <= 0.0) return ReduceResult(state)
+
+        val triggerType = if (pctOffset >= 0.0) {
+            AlertTriggerType.PRICE_CROSS_UP
+        } else {
+            AlertTriggerType.PRICE_CROSS_DOWN
+        }
+        val signedPct = String.format(Locale.US, "%+.1f%%", pctOffset * 100.0)
+        val label = "$signedPct ${if (pctOffset >= 0.0) "突破" else "跌破"}"
+
+        // Reuse the existing laser-alert commit path so state machines, audio cues and rules stay consistent.
+        return handleAddLaserAlert(
+            state = state,
+            action = TradingAction.AddLaserAlert(
+                symbol = symbol,
+                targetPrice = targetPrice,
+                triggerType = triggerType,
+                label = label,
+            ),
+        )
+    }
+
+    private fun handleTriggerSymbolBreakoutDemo(
+        state: TradingUiState,
+        rawSymbol: String,
+    ): ReduceResult {
+        val symbol = rawSymbol.trim().ifEmpty {
+            state.activeSlot()?.symbol ?: state.leftCube.symbol
+        }
+        val report = state.technicalSignals[symbol] ?: buildTechnicalSignalReport(state, symbol)
+
+        val bullets = report.summaryBullets
+            .filter { it.isNotBlank() }
+            .take(3)
+            .toMutableList()
+        while (bullets.size < 3) {
+            bullets.add(
+                when (bullets.size) {
+                    0 -> "技术结构指标已基于公开 K 线样本计算。"
+                    1 -> "支撑、压力与筹码峰均来自公开行情统计。"
+                    else -> "本简报仅做行情结构描述，不构成投资建议。"
+                }
+            )
+        }
+
+        val nowMs = System.currentTimeMillis()
+        val headline = "$symbol ${report.trendBadgeZh}".take(18)
+        val slot = state.vaultSlots.firstOrNull { it.symbol == symbol }
+        val sentiment = ((slot?.change24hPct ?: 0.0) / 6.0).coerceIn(-1.0, 1.0).toFloat()
+        val brief = AIAnomalyBrief(
+            briefId = "breakout-$symbol-$nowMs-${demoAlertSeq.incrementAndGet()}",
+            symbol = symbol,
+            triggeredAtMs = nowMs,
+            headline = headline,
+            bullets = bullets.toList(),
+            sentimentScore = sentiment,
+            sources = listOf("公开行情 K 线", "技术结构指标统计"),
+            disclaimer = COMPLIANCE_DISCLAIMER_EN,
+            provider = "local_offline",
+            triggerType = AlertTriggerType.PRICE_CROSS_UP,
+        )
+
+        val wing = when {
+            state.leftCube.symbol == symbol -> WingSlot.LEFT
+            state.rightCube.symbol == symbol -> WingSlot.RIGHT
+            else -> state.focusedWing
+        }
+        val cue = createCue(AssetManifest.Audio.SFX_AMBER_ALERT, state.cubeFor(wing).anchorPos)
+        return ReduceResult(
+            nextState = state.copy(
+                alertPulseSeq = pulseSeq.incrementAndGet(),
+                alertPulseWing = wing,
+                lastAlertSymbol = symbol,
+                activeBrief = brief,
+                lastAudioCue = cue,
+            ),
+            audioCue = cue,
+        )
+    }
+
+    private fun recomputeTechnicalSignals(
+        state: TradingUiState,
+        klines: Map<String, KlineSeriesData> = state.klineSeries,
+        slots: List<VaultSlabState> = state.vaultSlots,
+        timeframe: KlineTimeframe = state.selectedTimeframe,
+    ): Map<String, TechnicalSignalReport> {
+        val symbols = if (slots.isNotEmpty()) {
+            slots.map { it.symbol }.distinct()
+        } else {
+            MarketSimulatorEngine.PRO_WATCHLIST
+        }
+        val out = LinkedHashMap<String, TechnicalSignalReport>(symbols.size)
+        for (symbol in symbols) {
+            val slot = slots.firstOrNull { it.symbol == symbol }
+            val series = klines[symbol]
+            val price = slot?.price?.takeIf { it.isFinite() && it > 0.0 }
+                ?: series?.bars?.lastOrNull()?.close
+                ?: resolveSlotPrice(state, symbol)
+            out[symbol] = TechnicalSignalAnalyzer.analyze(
+                symbol = symbol,
+                timeframe = timeframe,
+                series = series,
+                livePrice = price,
+                change24hPct = slot?.change24hPct ?: 0.0,
+            )
+        }
+        return out
+    }
+
+    private fun buildTechnicalSignalReport(
+        state: TradingUiState,
+        symbol: String,
+    ): TechnicalSignalReport {
+        val slot = state.vaultSlots.firstOrNull { it.symbol == symbol }
+        val series = state.klineSeries[symbol]
+        val price = slot?.price?.takeIf { it.isFinite() && it > 0.0 }
+            ?: series?.bars?.lastOrNull()?.close
+            ?: resolveSlotPrice(state, symbol)
+        return TechnicalSignalAnalyzer.analyze(
+            symbol = symbol,
+            timeframe = state.selectedTimeframe,
+            series = series,
+            livePrice = price,
+            change24hPct = slot?.change24hPct ?: 0.0,
+        )
+    }
+
+    private fun resolveSlotPrice(state: TradingUiState, symbol: String): Double {
+        state.vaultSlots.firstOrNull { it.symbol == symbol }?.price
+            ?.takeIf { it.isFinite() && it > 0.0 }
+            ?.let { return it }
+        state.slotSnapshots[symbol]?.lastPrice
+            ?.takeIf { it.isFinite() && it > 0.0 }
+            ?.let { return it }
+        state.klineSeries[symbol]?.bars?.lastOrNull()?.close
+            ?.takeIf { it.isFinite() && it > 0.0 }
+            ?.let { return it }
+        return MarketSimulatorEngine.symbolSpec(symbol).basePrice
+    }
 
     private fun formatLiveFeedSummary(
         slots: List<VaultSlabState>,
@@ -1248,6 +1535,7 @@ class TradingStore(
             lastAudioCue = cue ?: state.lastAudioCue,
             alertPulseSeq = pulseSeq.incrementAndGet(),
             alertPulseWing = wing,
+            lastAlertSymbol = event.symbol,
         )
 
         return ReduceResult(
