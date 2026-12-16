@@ -319,6 +319,52 @@ enum class HighTechMode(
     }
 }
 
+/** V10 Multi-Timeframe Real OHLCV K-Line Granularity */
+enum class KlineTimeframe(
+    val code: String,
+    val labelZh: String,
+    val okxBar: String,
+    val gateInterval: String,
+    val tencentPeriod: String,
+) {
+    M15("15m", "15分", "15m", "15m", "day"),
+    H1("1H", "1小时", "1H", "1h", "day"),
+    H4("4H", "4小时", "4H", "4h", "week"),
+    D1("1D", "日K", "1D", "1d", "day");
+
+    companion object {
+        fun fromCode(code: String?): KlineTimeframe =
+            entries.firstOrNull { it.code.equals(code?.trim(), ignoreCase = true) } ?: M15
+    }
+}
+
+/** V10 PICO OS 6 Shared Space Multi-Window & Full-Space Stage Container IDs */
+object SpatialContainerIds {
+    const val DOCK_WINDOW: String = "holodesk_desk_dock"
+    const val VOLUMETRIC_TICKER: String = "holodesk_volumetric_ticker"
+    const val INTEL_ALERT_WINDOW: String = "holodesk_intel_alert"
+    const val IMMERSIVE_HALL_STAGE: String = "SpatialTradingStage"
+    const val EXTRA_SYMBOL: String = "symbol"
+    const val EXTRA_ROW_SLOT: String = "row_slot"
+    const val MAX_VOLUMETRIC_WINDOWS: Int = 4
+    val OVERHEAD_ROW_PRESET_SYMBOLS: List<String> = listOf("BTC-USDT", "NVDA", "TSLA")
+}
+
+/** V10 Pure-JVM Real-Time Technical Structure & Attribution Report (strictly read-only, non-advisory) */
+data class TechnicalSignalReport(
+    val symbol: String,
+    val timeframe: KlineTimeframe,
+    val trendBadgeZh: String,
+    val rsi14: Double,
+    val maCrossSignalZh: String,
+    val supportPrice: Double,
+    val resistancePrice: Double,
+    val pocPrice: Double,
+    val volumeSpikeRatio: Double,
+    val summaryBullets: List<String>,
+    val disclaimer: String = COMPLIANCE_DISCLAIMER_ZH,
+)
+
 /**
  * Exact 3D world-space layout & 4-level price scale metrics shared between `TradingStageController`
  * and `@ui-interaction`'s frameless V9 HUD (`V9TopLiveHeader`, `V9RightPriceAxis`, interactive 12-asset decks).
@@ -723,6 +769,13 @@ data class TradingUiState(
     val sculptureMode: SculptureMode = SculptureMode.CANYON_RIVER,
     // V9 Approved High-Tech Luxury Spatial Terminal Mode
     val highTechMode: HighTechMode = HighTechMode.OBSIDIAN_SKYLINE,
+    // V10 Shared Space Multi-Window & Technical Attribution State
+    val selectedTimeframe: KlineTimeframe = KlineTimeframe.M15,
+    val openVolumetricSymbols: List<String> = listOf("BTC-USDT"),
+    val intelWindowOpen: Boolean = false,
+    val immersiveHallActive: Boolean = false,
+    val technicalSignals: Map<String, TechnicalSignalReport> = emptyMap(),
+    val lastAlertSymbol: String? = null,
 ) {
     fun cubeFor(wing: WingSlot): WingCubeUiState =
         if (wing == WingSlot.LEFT) leftCube else rightCube
@@ -795,4 +848,19 @@ sealed interface TradingAction {
         val series: Map<String, KlineSeriesData>,
         val syncedAtMs: Long,
     ) : TradingAction
+
+    // V10 Shared Space Multi-Window, Multi-Timeframe & Quick Breakout Alert Actions
+    data class SetKlineTimeframe(val timeframe: KlineTimeframe) : TradingAction
+    data class OpenVolumetricWindow(val symbol: String) : TradingAction
+    data class CloseVolumetricWindow(val symbol: String) : TradingAction
+    data class SetOverheadRowPreset(
+        val symbols: List<String> = SpatialContainerIds.OVERHEAD_ROW_PRESET_SYMBOLS,
+    ) : TradingAction
+    data class SetIntelWindowOpen(val open: Boolean) : TradingAction
+    data class SetImmersiveHallActive(val active: Boolean) : TradingAction
+    data class AddQuickPriceAlert(
+        val symbol: String,
+        val pctOffset: Double,
+    ) : TradingAction
+    data class TriggerSymbolBreakoutDemo(val symbol: String) : TradingAction
 }

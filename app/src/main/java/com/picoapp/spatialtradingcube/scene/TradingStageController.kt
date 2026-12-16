@@ -985,6 +985,10 @@ class TradingStageController(
         )
     }
 
+    fun attachHudPanel(panel: Entity) {
+        worldPlacedRoot.addChild(panel)
+    }
+
     fun resetSculptureOffset() {
         sculptureOffset = Vec3(0f, 0f, 0f)
         if (initialized && !disposed) {

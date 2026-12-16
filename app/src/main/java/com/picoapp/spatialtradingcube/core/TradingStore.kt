@@ -372,6 +372,16 @@ class TradingStore(
         is TradingAction.SetArtTheme -> handleSetArtTheme(state, action.theme)
         is TradingAction.SetSculptureMode -> handleSetSculptureMode(state, action.mode)
         is TradingAction.SetHighTechMode -> handleSetHighTechMode(state, action.mode)
+
+        // V10 Shared Space Multi-Window (contract stubs — implemented by worker-core)
+        is TradingAction.SetKlineTimeframe,
+        is TradingAction.OpenVolumetricWindow,
+        is TradingAction.CloseVolumetricWindow,
+        is TradingAction.SetOverheadRowPreset,
+        is TradingAction.SetIntelWindowOpen,
+        is TradingAction.SetImmersiveHallActive,
+        is TradingAction.AddQuickPriceAlert,
+        is TradingAction.TriggerSymbolBreakoutDemo -> ReduceResult(state)
     }
 
     // -------------------------------------------------------------------------
