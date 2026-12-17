@@ -160,27 +160,27 @@ fun VolumetricTickerWindow(bundle: Bundle) {
     ) { content, attachments ->
         attachments.entity(VOL_PANEL_HEADER)?.let { panel ->
             panel.components.get<TransformComponent>()?.apply {
-                position = Vector3(0.0f, 0.178f, 0.022f)
+                position = Vector3(0.0f, 0.132f, 0.022f)
                 eulerAngles = EulerAngles(0f, 0f, 0f)
-                scaleVector = Vector3(0.78f, 0.78f, 0.78f)
+                scaleVector = Vector3(0.64f, 0.64f, 0.64f)
             }
             content.addEntity(panel)
         }
 
         attachments.entity(VOL_PANEL_PRICE_AXIS)?.let { panel ->
             panel.components.get<TransformComponent>()?.apply {
-                position = Vector3(0.285f, 0.022f, 0.012f)
+                position = Vector3(0.240f, 0.012f, 0.012f)
                 eulerAngles = EulerAngles(0f, -6f, 0f)
-                scaleVector = Vector3(0.76f, 0.76f, 0.76f)
+                scaleVector = Vector3(0.62f, 0.62f, 0.62f)
             }
             content.addEntity(panel)
         }
 
         attachments.entity(VOL_PANEL_QUICK_ACTIONS)?.let { panel ->
             panel.components.get<TransformComponent>()?.apply {
-                position = Vector3(0.0f, -0.188f, 0.048f)
+                position = Vector3(0.0f, -0.142f, 0.044f)
                 eulerAngles = EulerAngles(-10f, 0f, 0f)
-                scaleVector = Vector3(0.78f, 0.78f, 0.78f)
+                scaleVector = Vector3(0.66f, 0.66f, 0.66f)
             }
             content.addEntity(panel)
         }

@@ -11,9 +11,14 @@ import com.pico.spatial.core.ecs.ImageBasedLightSource
 import com.pico.spatial.core.ecs.LoadType
 import com.pico.spatial.core.ecs.ModelComponent
 import com.pico.spatial.core.ecs.ModelEntity
+import com.pico.spatial.core.ecs.ObjectAudioComponent
 import com.pico.spatial.core.ecs.PointLightComponent
 import com.pico.spatial.core.ecs.TransformComponent
+import com.pico.spatial.core.ecs.audio.AudioPlayerController
+import com.pico.spatial.core.ecs.audio.Directivity
+import com.pico.spatial.core.ecs.audio.DistanceAttenuationMode
 import com.pico.spatial.core.ecs.event.SceneEvents
+import com.pico.spatial.core.ecs.resource.AudioResource
 import com.pico.spatial.core.ecs.resource.BlendingMode
 import com.pico.spatial.core.ecs.resource.ImageBasedLightingGenerationOption
 import com.pico.spatial.core.ecs.resource.ImageBasedLightingSampleQuality
@@ -34,6 +39,8 @@ import com.picoapp.spatialtradingcube.contract.TradingUiState
 import com.picoapp.spatialtradingcube.contract.VaultSlabState
 import com.picoapp.spatialtradingcube.contract.Vec3
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import kotlin.math.PI
@@ -95,6 +102,8 @@ class VolumetricTickerController(
     private var iblEntity: Entity? = null
     private var iblTexture: TextureResource? = null
     private var warmLight: Entity? = null
+    private var alertAudioResource: AudioResource? = null
+    private var alertAudioController: AudioPlayerController? = null
 
     private var latestState: TradingUiState = TradingUiState()
     private var lastAlertPulseSeq: Long = 0L
@@ -115,19 +124,27 @@ class VolumetricTickerController(
         latestState = initialState
         lastAlertPulseSeq = initialState.alertPulseSeq
 
-        val models = loadModelsSequentially() ?: return
-        if (disposed) {
-            models.iblTex?.let { runCatching { it.close() } }
-            return
+        // Serialize multi-window GLB/IBL loading across concurrent 3D Volumetric windows so PICO Spatial
+        // Binder IPC is never saturated when spawning 3-4 overhead ticker windows together.
+        val ready = loadMutex.withLock {
+            if (initialized || disposed) return@withLock false
+            val models = loadModelsSequentially() ?: return@withLock false
+            if (disposed) {
+                models.iblTex?.let { runCatching { it.close() } }
+                return@withLock false
+            }
+
+            mountStudioIbl(content, models.iblTex)
+            buildChart(models)
+            if (disposed) return@withLock false
+
+            mountLights()
+            mountAlertAudio()
+            root.addChild(lightsRoot)
+            content.addEntity(root)
+            true
         }
-
-        mountStudioIbl(content, models.iblTex)
-        buildChart(models)
-        if (disposed) return
-
-        mountLights()
-        root.addChild(lightsRoot)
-        content.addEntity(root)
+        if (!ready || disposed) return
 
         updateSubscription?.cancel()
         updateSubscription = content.subscribe(SceneEvents.Update::class.java) { event ->
@@ -201,6 +218,15 @@ class VolumetricTickerController(
         liveLaser = null
         liveCandle = null
         warmLight = null
+        alertAudioController?.let { ctrl ->
+            runCatching {
+                if (ctrl.valid && ctrl.isPlaying()) ctrl.stop()
+                ctrl.close()
+            }
+        }
+        alertAudioController = null
+        alertAudioResource?.let { runCatching { it.close() } }
+        alertAudioResource = null
         prototypes.forEach { runCatching { it.destroy(recursively = true) } }
         prototypes.clear()
         runCatching { root.destroy(recursively = true) }
@@ -311,9 +337,9 @@ class VolumetricTickerController(
 
     private suspend fun buildChart(models: TickerModels) {
         root.components.get<TransformComponent>()?.apply {
-            position = Vector3(0f, 0f, 0f)
+            position = Vector3(0f, -0.008f, 0f)
             eulerAngles = EulerAngles(0f, 0f, 0f)
-            scaleVector = Vector3(1f, 1f, 1f)
+            scaleVector = Vector3(0.82f, 0.80f, 0.82f)
         }
         buildPlinth(models)
         buildCandles(models)
@@ -467,12 +493,63 @@ class VolumetricTickerController(
         warmLight = warm
     }
 
+    private suspend fun mountAlertAudio() {
+        val loadedRes = withContext(Dispatchers.IO) {
+            runCatching {
+                AudioResource.load(
+                    name = "vol_sfx_amber_alert",
+                    path = AssetManifest.toAssetUri(AssetManifest.Audio.SFX_AMBER_ALERT),
+                    loadType = LoadType.FROM_ASSETS,
+                )
+            }.onFailure { err ->
+                Log.w(TAG, "Volumetric spatial alert audio load fallback: ${err.message}")
+            }.getOrNull()
+        }
+        if (disposed || loadedRes == null || !loadedRes.valid) {
+            loadedRes?.let { runCatching { it.close() } }
+            return
+        }
+        alertAudioResource = loadedRes
+        val emitter = Entity().apply {
+            setName("v10_vol_alert_audio_emitter")
+            components.get<TransformComponent>()?.position = Vector3(0f, 0.02f, 0f)
+            components.set(
+                ObjectAudioComponent(
+                    volume = 0.92f,
+                    directivity = Directivity(pattern = 0f, sharpness = 0f),
+                    distanceAttenuationMode = DistanceAttenuationMode.INVERSE_SQUARED,
+                    reverbVolume = 0.30f,
+                    soundRadiusLevel = 0.18f,
+                ),
+            )
+        }
+        pulseRoot.addChild(emitter)
+        val ctrl = runCatching { emitter.prepareAudio(loadedRes) }.getOrNull()
+        if (ctrl != null && ctrl.valid) {
+            ctrl.setLoop(false)
+            ctrl.setVolume(if (latestState.sfxEnabled) 0.92f else 0f)
+            alertAudioController = ctrl
+        }
+    }
+
     private fun triggerAlertPulse() {
         alertPulseTimerSec = ALERT_PULSE_DURATION_SEC
         pulseLightCooldownSec = 0f
         pulseVisualActive = true
         applyPulseScale(0f)
         applyPulseLight(0f)
+        if (latestState.sfxEnabled) {
+            alertAudioController?.let { ctrl ->
+                if (ctrl.valid) {
+                    runCatching {
+                        if (ctrl.isPlaying()) ctrl.stop()
+                        ctrl.setVolume(0.92f)
+                        ctrl.seekTo(0L)
+                        ctrl.play()
+                    }
+                }
+            }
+        }
     }
 
     private fun cancelAlertPulse() {
@@ -806,6 +883,7 @@ class VolumetricTickerController(
 
     companion object {
         private const val TAG = "V10VolumetricTicker"
+        private val loadMutex = Mutex()
 
         const val ROOT_NAME = "v10_volumetric_ticker_root"
         const val PULSE_ROOT_NAME = "v10_volumetric_pulse_root"

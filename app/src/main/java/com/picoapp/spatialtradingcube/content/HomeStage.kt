@@ -37,6 +37,7 @@ import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
 import com.picoapp.spatialtradingcube.audio.SpatialAudioController
 import com.picoapp.spatialtradingcube.contract.HighTechMode
 import com.picoapp.spatialtradingcube.contract.LiveFeedSource
+import com.picoapp.spatialtradingcube.contract.SpatialContainerIds
 import com.picoapp.spatialtradingcube.contract.TradingAction
 import com.picoapp.spatialtradingcube.contract.VaultSlabState
 import com.picoapp.spatialtradingcube.core.TradingStore
@@ -173,10 +174,16 @@ fun HomeStage() {
                 Box(modifier = Modifier.background(Color.Transparent)) {
                     TradingControlPanel(
                         state = state,
-                        onAction = store::dispatch,
+                        onAction = { action ->
+                            if (action is TradingAction.ResetAllPoses) {
+                                stageController.resetSculptureOffset()
+                            }
+                            store.dispatch(action)
+                        },
                         onExitToSharedSpace = {
                             store.dispatch(TradingAction.SetImmersiveHallActive(false))
                             coroutineScope.launch {
+                                runCatching { navigator.openWindowContainer(SpatialContainerIds.DOCK_WINDOW) }
                                 runCatching { navigator.closeStage() }
                             }
                         },

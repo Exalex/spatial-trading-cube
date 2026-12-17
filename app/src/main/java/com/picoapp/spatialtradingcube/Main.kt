@@ -39,7 +39,7 @@ fun mainApp(scope: SpatialAppScope) =
             id = SpatialContainerIds.VOLUMETRIC_TICKER,
             form = Form.Volumetric,
             properties = {
-                defaultSize = WindowContainerSize(0.68f, 0.42f, 0.24f, LengthUnit.Meters)
+                defaultSize = WindowContainerSize(0.58f, 0.32f, 0.20f, LengthUnit.Meters)
                 resizeType = ContainerResizeType.Automatic
                 defaultResizeRestriction = ContainerResizeRestriction.UniformResizable
                 enableMaterialBackground = false
@@ -48,8 +48,15 @@ fun mainApp(scope: SpatialAppScope) =
                 defaultCaptionBarType = CaptionBarType.Default
                 worldScale = WorldScale.Dynamic
                 placement = {
-                    val anchor = containers.firstOrNull()
-                    if (anchor != null) Placement.top(anchor, 56.dp) else Placement.none()
+                    val dock = containers.firstOrNull { it.id == SpatialContainerIds.DOCK_WINDOW }
+                        ?: containers.firstOrNull()
+                    val existingVolumes = containers.filter { it.id == SpatialContainerIds.VOLUMETRIC_TICKER }
+                    when (existingVolumes.size) {
+                        0 -> if (dock != null) Placement.top(dock, 28.dp) else Placement.none()
+                        1 -> Placement.left(existingVolumes.first(), 28.dp)
+                        2 -> Placement.right(existingVolumes.first(), 28.dp)
+                        else -> Placement.right(existingVolumes.last(), 28.dp)
+                    }
                 }
             },
         ) {
@@ -70,8 +77,9 @@ fun mainApp(scope: SpatialAppScope) =
                 defaultCaptionBarType = CaptionBarType.Default
                 worldScale = WorldScale.Dynamic
                 placement = {
-                    val anchor = containers.firstOrNull()
-                    if (anchor != null) Placement.right(anchor, 40.dp) else Placement.none()
+                    val dock = containers.firstOrNull { it.id == SpatialContainerIds.DOCK_WINDOW }
+                        ?: containers.firstOrNull()
+                    if (dock != null) Placement.right(dock, 36.dp) else Placement.none()
                 }
             },
         ) {

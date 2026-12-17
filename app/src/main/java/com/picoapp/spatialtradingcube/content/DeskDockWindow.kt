@@ -35,6 +35,7 @@ import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.foundation.hover.spatialHoverEffect
 import com.pico.spatial.ui.platform.ability.UpperLimbRenderMode
 import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
+import com.pico.spatial.ui.platform.containers.OpenStageResult
 import com.pico.spatial.ui.platform.containers.StageStyle
 import com.picoapp.spatialtradingcube.contract.COMPLIANCE_DISCLAIMER_ZH
 import com.picoapp.spatialtradingcube.contract.HighTechMode
@@ -49,6 +50,7 @@ import com.picoapp.spatialtradingcube.ui.SpatialMonoFamily
 import com.picoapp.spatialtradingcube.ui.TradingColors
 import com.picoapp.spatialtradingcube.ui.formatMarketPrice
 import com.picoapp.spatialtradingcube.ui.shortTickerLabel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
@@ -126,34 +128,65 @@ fun DeskDockWindow() {
                 navigator.closeWindowContainer(SpatialContainerIds.VOLUMETRIC_TICKER, stale)
             }
         }
-        preset.forEachIndexed { idx, sym ->
-            val args = Bundle().apply {
-                putString(SpatialContainerIds.EXTRA_SYMBOL, sym)
-                putInt(SpatialContainerIds.EXTRA_ROW_SLOT, idx)
-            }
-            runCatching {
-                navigator.openWindowContainer(SpatialContainerIds.VOLUMETRIC_TICKER, sym, args)
+        scope.launch {
+            preset.forEachIndexed { idx, sym ->
+                val args = Bundle().apply {
+                    putString(SpatialContainerIds.EXTRA_SYMBOL, sym)
+                    putInt(SpatialContainerIds.EXTRA_ROW_SLOT, idx)
+                }
+                runCatching {
+                    navigator.openWindowContainer(SpatialContainerIds.VOLUMETRIC_TICKER, sym, args)
+                }
+                if (idx < preset.lastIndex) {
+                    delay(420L)
+                }
             }
         }
     }
 
-    // First-boot auto-spawn: deterministic demo mode enters Full-Space Hall; normal launch spawns default 3D BTC volume
+    suspend fun enterImmersiveHall(demoMode: HighTechMode? = null) {
+        if (demoMode != null) {
+            store.dispatch(TradingAction.SetHighTechMode(demoMode))
+        }
+        store.dispatch(TradingAction.SetImmersiveHallActive(true))
+        // Close Shared Space sub-windows so Full-Space Immersive Hall renders completely unobstructed
+        store.state.value.openVolumetricSymbols.forEach { sym ->
+            store.dispatch(TradingAction.CloseVolumetricWindow(sym))
+        }
+        runCatching { navigator.closeWindowContainer(SpatialContainerIds.VOLUMETRIC_TICKER) }
+        if (store.state.value.intelWindowOpen) {
+            store.dispatch(TradingAction.SetIntelWindowOpen(false))
+            runCatching { navigator.closeWindowContainer(SpatialContainerIds.INTEL_ALERT_WINDOW) }
+        }
+        val result = runCatching {
+            navigator.openStage(
+                SpatialContainerIds.IMMERSIVE_HALL_STAGE,
+                StageStyle.Mixed,
+                Bundle(),
+                UpperLimbRenderMode.Visible,
+            )
+        }.getOrNull()
+        if (result is OpenStageResult.Allowed) {
+            runCatching { navigator.closeWindowContainer() }
+        }
+    }
+
+    // First-boot auto-spawn: wait briefly for default dock anchor registration, then spawn requested layout
     LaunchedEffect(Unit) {
         if (DeskDockBootGuard.didInitialSpawn.compareAndSet(false, true)) {
+            delay(350L)
             val demoMode = HighTechMode.fromDemoKey(LaunchDemoConfig.initialDemoMode)
             if (demoMode != null) {
-                store.dispatch(TradingAction.SetHighTechMode(demoMode))
-                store.dispatch(TradingAction.SetImmersiveHallActive(true))
-                runCatching {
-                    navigator.openStage(
-                        SpatialContainerIds.IMMERSIVE_HALL_STAGE,
-                        StageStyle.Mixed,
-                        Bundle(),
-                        UpperLimbRenderMode.Visible,
-                    )
-                }
+                enterImmersiveHall(demoMode)
             } else if (LaunchDemoConfig.initialDemoMode.equals("row", ignoreCase = true)) {
                 openOverheadRowPreset()
+            } else if (LaunchDemoConfig.initialDemoMode.equals("intel", ignoreCase = true)) {
+                openSingleVolumetric("BTC-USDT")
+                delay(420L)
+                store.dispatch(TradingAction.SetIntelWindowOpen(true))
+                runCatching {
+                    navigator.openWindowContainer(SpatialContainerIds.INTEL_ALERT_WINDOW, "intel", Bundle())
+                }
             } else {
                 openSingleVolumetric("BTC-USDT")
             }
@@ -305,16 +338,8 @@ fun DeskDockWindow() {
                 accentBorder = DockEmerald,
                 modifier = Modifier.weight(0.95f),
                 onClick = {
-                    store.dispatch(TradingAction.SetImmersiveHallActive(true))
                     scope.launch {
-                        runCatching {
-                            navigator.openStage(
-                                SpatialContainerIds.IMMERSIVE_HALL_STAGE,
-                                StageStyle.Mixed,
-                                Bundle(),
-                                UpperLimbRenderMode.Visible,
-                            )
-                        }
+                        enterImmersiveHall()
                     }
                 },
             )
