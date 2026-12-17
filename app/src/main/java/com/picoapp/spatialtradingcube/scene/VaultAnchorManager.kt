@@ -1,5 +1,6 @@
 package com.picoapp.spatialtradingcube.scene
 
+import android.os.Looper
 import android.util.Log
 import com.pico.spatial.core.ecs.AnchorComponent
 import com.pico.spatial.core.ecs.Entity
@@ -132,6 +133,42 @@ class VaultAnchorManager(
             entityProvider = entityProvider,
             onBound = { uuid -> onSlabAnchorBound(slotIndex, uuid) },
         )
+    }
+
+    /**
+     * Detaches an entity from its hardware world anchor without creating a new one.
+     *
+     * Used when the user starts dragging (so the anchor cannot fight the gesture) and when
+     * `resetSculptureOffset` / `ResetAllPoses` returns the stage to `(0, 0, 0)`. The
+     * `AnchorComponent` is removed on the main thread; the UUID hardware anchor is released
+     * on the manager's IO scope. Both operations are failure-tolerant for emulator fallback.
+     */
+    fun clearAnchor(entity: Entity?, previousUuid: String?) {
+        if (entity != null) {
+            runCatching {
+                if (Looper.myLooper() == Looper.getMainLooper()) {
+                    entity.components.remove(AnchorComponent::class.java)
+                } else {
+                    scope.launch {
+                        withContext(Dispatchers.Main) {
+                            runCatching { entity.components.remove(AnchorComponent::class.java) }
+                        }
+                    }
+                }
+            }.onFailure { err ->
+                Log.w(TAG, "Failed to detach AnchorComponent: ${err.message}")
+            }
+        }
+
+        if (previousUuid.isNullOrBlank()) return
+        val uuid = runCatching { UUID.fromString(previousUuid) }.getOrNull() ?: return
+        scope.launch {
+            runCatching {
+                WorldTrackingManager.removeAnchor(uuid)
+            }.onFailure { err ->
+                Log.i(TAG, "WorldTrackingManager.removeAnchor fallback: ${err.message}")
+            }
+        }
     }
 
     fun dispose() {
