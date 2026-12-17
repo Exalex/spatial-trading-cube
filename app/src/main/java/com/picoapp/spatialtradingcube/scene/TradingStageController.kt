@@ -2,6 +2,7 @@ package com.picoapp.spatialtradingcube.scene
 
 import android.util.Log
 import com.pico.spatial.core.container.SpatialViewContent
+import com.pico.spatial.core.ecs.AnchorComponent
 import com.pico.spatial.core.ecs.CollisionComponent
 import com.pico.spatial.core.ecs.DirectionalLightComponent
 import com.pico.spatial.core.ecs.Entity
@@ -145,7 +146,7 @@ class TradingStageController(
 
     private val anchorManager = VaultAnchorManager(
         onVaultAnchorBound = { uuid ->
-            dispatch(TradingAction.UpdateVaultPose(latestState.vaultPose.pos, latestState.vaultPose.rot, uuid))
+            dispatch(TradingAction.UpdateVaultPose(sculptureOffset, latestState.vaultPose.rot, uuid))
         },
         onSlabAnchorBound = { slotIndex, uuid ->
             latestState.vaultSlots.getOrNull(slotIndex)?.let { slot ->
@@ -222,6 +223,9 @@ class TradingStageController(
         // 4. Build Shared Open-Air 44-Candle 3D K-Line Core (ZERO 2D Chart Screen!)
         buildShared3dChartCore(core)
         if (disposed) return
+
+        // Wide drag/tap collider so the hero K-line sculpture itself is also directly grabbable.
+        attachBoxInteraction(chartStageRoot, Vector3(0.60f, 0.48f, 0.16f))
 
         // 5. Lazy-Load & Build ONLY the Active Boot Mode's 3D Luxury Base!
         ensureModeBuilt(initialState.highTechMode)
@@ -590,6 +594,7 @@ class TradingStageController(
     fun syncState(state: TradingUiState) {
         val prevActive = latestState.activeSlotIndex
         val prevMode = latestState.highTechMode
+        val previousAnchorUuid = latestState.vaultPose.anchorUuid
         latestState = state
         if (!initialized || disposed) return
 
@@ -598,6 +603,8 @@ class TradingStageController(
             lastAppliedVaultPos != TradingConstants.VAULT_DESK_ANCHOR
         ) {
             sculptureOffset = Vec3(0f, 0f, 0f)
+            anchorManager.clearAnchor(worldPlacedRoot, previousAnchorUuid)
+            worldPlacedRoot.components.get<TransformComponent>()?.position = Vector3(0f, 0f, 0f)
         }
         lastAppliedVaultPos = state.vaultPose.pos
 
@@ -954,27 +961,37 @@ class TradingStageController(
         val isBase = targetEntity != null && (
             findNamedAncestor(targetEntity, SKYLINE_ROOT_NAME) != null ||
                 findNamedAncestor(targetEntity, CONSOLE_ROOT_NAME) != null ||
-                findNamedAncestor(targetEntity, OBSERVATORY_ROOT_NAME) != null
+                findNamedAncestor(targetEntity, OBSERVATORY_ROOT_NAME) != null ||
+                findNamedAncestor(targetEntity, HERO_SCULPTURE_NAME) != null
             )
         if (isBase) {
-            isDraggingBase = true
+            if (!isDraggingBase) {
+                isDraggingBase = true
+                handleDragStart()
+            }
             sculptureOffset = Vec3(
-                x = (sculptureOffset.x + deltaMetersX).coerceIn(-0.45f, 0.45f),
-                y = (sculptureOffset.y + deltaMetersY).coerceIn(-0.22f, 0.28f),
-                z = (sculptureOffset.z + deltaMetersZ).coerceIn(-0.45f, 0.30f),
+                x = (sculptureOffset.x + deltaMetersX).coerceIn(-1.6f, 1.6f),
+                y = (sculptureOffset.y + deltaMetersY).coerceIn(-0.6f, 1.2f),
+                z = (sculptureOffset.z + deltaMetersZ).coerceIn(-2.0f, 0.6f),
             )
             worldPlacedRoot.components.get<TransformComponent>()?.position =
                 Vector3(sculptureOffset.x, sculptureOffset.y, sculptureOffset.z)
         }
     }
 
+    /** Detach the hardware world anchor as soon as a drag gesture begins. */
+    fun handleDragStart() {
+        if (disposed) return
+        runCatching { worldPlacedRoot.components.remove(AnchorComponent::class.java) }
+    }
+
     fun handleDragEnd() {
         if (!isDraggingBase) return
         isDraggingBase = false
         val finalWorld = Vec3(
-            TradingConstants.VAULT_DESK_ANCHOR.x + sculptureOffset.x,
-            TradingConstants.VAULT_DESK_ANCHOR.y + sculptureOffset.y,
-            TradingConstants.VAULT_DESK_ANCHOR.z + sculptureOffset.z,
+            sculptureOffset.x,
+            sculptureOffset.y,
+            sculptureOffset.z,
         )
         dispatch(TradingAction.UpdateVaultPose(finalWorld, latestState.vaultPose.rot, latestState.vaultPose.anchorUuid))
         anchorManager.persistVaultAnchor(
@@ -991,6 +1008,7 @@ class TradingStageController(
 
     fun resetSculptureOffset() {
         sculptureOffset = Vec3(0f, 0f, 0f)
+        anchorManager.clearAnchor(worldPlacedRoot, latestState.vaultPose.anchorUuid)
         if (initialized && !disposed) {
             worldPlacedRoot.components.get<TransformComponent>()?.position = Vector3(0f, 0f, 0f)
         }
