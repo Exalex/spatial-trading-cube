@@ -10,6 +10,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -32,14 +33,16 @@ import com.pico.spatial.ui.platform.LocalStageUpperLimbRenderModelManager
 import com.pico.spatial.ui.platform.Material
 import com.pico.spatial.ui.platform.MaterialHighlight
 import com.pico.spatial.ui.platform.ability.UpperLimbRenderMode
+import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
 import com.picoapp.spatialtradingcube.audio.SpatialAudioController
 import com.picoapp.spatialtradingcube.contract.HighTechMode
 import com.picoapp.spatialtradingcube.contract.LiveFeedSource
 import com.picoapp.spatialtradingcube.contract.TradingAction
 import com.picoapp.spatialtradingcube.contract.VaultSlabState
 import com.picoapp.spatialtradingcube.core.TradingStore
-import com.picoapp.spatialtradingcube.core.VaultPersistenceStore
+import com.picoapp.spatialtradingcube.core.TradingStoreRegistry
 import com.picoapp.spatialtradingcube.platform.LaunchDemoConfig
+import kotlinx.coroutines.launch
 import com.picoapp.spatialtradingcube.scene.TradingSceneMath
 import com.picoapp.spatialtradingcube.scene.TradingStageController
 import com.picoapp.spatialtradingcube.ui.TradingControlPanel
@@ -80,11 +83,11 @@ fun HomeStage() {
     val density = LocalDensity.current
     val converter = LocalPhysicalLengthConverter.current
     val upperLimbManager = LocalStageUpperLimbRenderModelManager.current
+    val navigator = LocalSpatialNavigator.current
+    val coroutineScope = rememberCoroutineScope()
 
     val store = remember(context) {
-        TradingStore(
-            persistence = VaultPersistenceStore.forDirectory(context.filesDir),
-        )
+        TradingStoreRegistry.get(context)
     }
     val state by store.state.collectAsState()
 
@@ -109,12 +112,10 @@ fun HomeStage() {
         HighTechMode.fromDemoKey(LaunchDemoConfig.initialDemoMode)?.let { mode ->
             store.dispatch(TradingAction.SetHighTechMode(mode))
         }
-        store.startTicker(this)
     }
 
     DisposableEffect(Unit) {
         onDispose {
-            store.stopTicker()
             audioController.release()
             stageController.dispose()
         }
@@ -173,6 +174,12 @@ fun HomeStage() {
                     TradingControlPanel(
                         state = state,
                         onAction = store::dispatch,
+                        onExitToSharedSpace = {
+                            store.dispatch(TradingAction.SetImmersiveHallActive(false))
+                            coroutineScope.launch {
+                                runCatching { navigator.closeStage() }
+                            }
+                        },
                     )
                 }
             }
@@ -282,17 +289,22 @@ fun HomeStage() {
             liveFallbackPrice = liveFallbackPrice,
         )
 
-        // 1. Sleek 5-Pill Native Material.Regular Foreground Bar (clear margin below Observatory deck & above bottom edge)
+        // 1. Initialize V9/V10 ECS Stage FIRST so `worldPlacedRoot` is mounted, then parent ALL HUD panels rigidly to it!
+        stageController.initialize(content, initialState)
+        audioController.initialize(content)
+        audioController.startBgm()
+
+        // 2. Sleek Native Material.Regular Foreground Bar (moves rigidly with worldPlacedRoot!)
         attachments.entity(PANEL_TRADING_CONTROL)?.let { panel ->
             panel.components.get<TransformComponent>()?.apply {
                 position = Vector3(0.0f, 1.176f, -1.00f)
                 eulerAngles = EulerAngles(-12f, 0f, 0f)
                 scaleVector = Vector3(0.74f, 0.74f, 0.74f)
             }
-            content.addEntity(panel)
+            stageController.attachHudPanel(panel)
         }
 
-        // 2. Frameless Top Live Telemetry Header
+        // 3. Frameless Top Live Telemetry Header
         attachments.entity(PANEL_V9_HEADER)?.let { panel ->
             panel.components.get<TransformComponent>()?.apply {
                 position = Vector3(
@@ -304,11 +316,11 @@ fun HomeStage() {
                 scaleVector = Vector3(0.92f, 0.92f, 0.92f)
             }
             panel.enabled = initialShow
-            content.addEntity(panel)
+            stageController.attachHudPanel(panel)
             headerEntity = panel
         }
 
-        // 3. Frameless Right-Edge 4-Level Price Axis + Dynamic Live Pill
+        // 4. Frameless Right-Edge 4-Level Price Axis + Dynamic Live Pill
         attachments.entity(PANEL_V9_PRICE_AXIS)?.let { panel ->
             panel.components.get<TransformComponent>()?.apply {
                 position = Vector3(
@@ -320,11 +332,11 @@ fun HomeStage() {
                 scaleVector = Vector3(0.96f, 0.96f, 0.96f)
             }
             panel.enabled = initialShow
-            content.addEntity(panel)
+            stageController.attachHudPanel(panel)
             priceAxisEntity = panel
         }
 
-        // 4. Mode 1 (OBSIDIAN_SKYLINE) Left & Right 6-Tower Interactive Label Strips (cleanly below/in front of bridge)
+        // 5. Mode 1 (OBSIDIAN_SKYLINE) Left & Right 6-Tower Interactive Label Strips
         attachments.entity(PANEL_V9_SKYLINE_LEFT)?.let { panel ->
             panel.components.get<TransformComponent>()?.apply {
                 position = Vector3(-0.375f, 1.298f, -0.935f)
@@ -332,7 +344,7 @@ fun HomeStage() {
                 scaleVector = Vector3(0.84f, 0.84f, 0.84f)
             }
             panel.enabled = initialShow && initialMode == HighTechMode.OBSIDIAN_SKYLINE
-            content.addEntity(panel)
+            stageController.attachHudPanel(panel)
             skylineLeftEntity = panel
         }
         attachments.entity(PANEL_V9_SKYLINE_RIGHT)?.let { panel ->
@@ -342,11 +354,11 @@ fun HomeStage() {
                 scaleVector = Vector3(0.84f, 0.84f, 0.84f)
             }
             panel.enabled = initialShow && initialMode == HighTechMode.OBSIDIAN_SKYLINE
-            content.addEntity(panel)
+            stageController.attachHudPanel(panel)
             skylineRightEntity = panel
         }
 
-        // 5. Mode 2 (VOLUMETRIC_CONSOLE) 35° Angled Front Bezel 12-Tile Ticker Strip
+        // 6. Mode 2 (VOLUMETRIC_CONSOLE) 35° Angled Front Bezel 12-Tile Ticker Strip
         attachments.entity(PANEL_V9_CONSOLE_BEZEL)?.let { panel ->
             panel.components.get<TransformComponent>()?.apply {
                 position = Vector3(0.0f, 1.314f, -0.918f)
@@ -354,11 +366,11 @@ fun HomeStage() {
                 scaleVector = Vector3(0.92f, 0.92f, 0.92f)
             }
             panel.enabled = initialShow && initialMode == HighTechMode.VOLUMETRIC_CONSOLE
-            content.addEntity(panel)
+            stageController.attachHudPanel(panel)
             consoleBezelEntity = panel
         }
 
-        // 6. Mode 3 (HOLOGRAPHIC_OBSERVATORY) Tilted +16° 3×4 Smoked-Sapphire Crystal Deck Matrix
+        // 7. Mode 3 (HOLOGRAPHIC_OBSERVATORY) Tilted +16° 3×4 Smoked-Sapphire Crystal Deck Matrix
         attachments.entity(PANEL_V9_OBSERVATORY_DECK)?.let { panel ->
             panel.components.get<TransformComponent>()?.apply {
                 position = Vector3(0.0f, 1.324f, -1.016f)
@@ -366,14 +378,9 @@ fun HomeStage() {
                 scaleVector = Vector3(0.90f, 0.90f, 0.90f)
             }
             panel.enabled = initialShow && initialMode == HighTechMode.HOLOGRAPHIC_OBSERVATORY
-            content.addEntity(panel)
+            stageController.attachHudPanel(panel)
             observatoryDeckEntity = panel
         }
-
-        // 7. Initialize V9 High-Tech 3-Mode Carbon-Obsidian & Gunmetal-Titanium ECS Stage + HRTF Audio
-        stageController.initialize(content, initialState)
-        audioController.initialize(content)
-        audioController.startBgm()
     }
 }
 

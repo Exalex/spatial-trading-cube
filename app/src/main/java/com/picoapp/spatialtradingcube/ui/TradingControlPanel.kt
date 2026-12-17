@@ -42,6 +42,7 @@ import com.picoapp.spatialtradingcube.contract.TradingUiState
 fun TradingControlPanel(
     state: TradingUiState,
     onAction: (TradingAction) -> Unit,
+    onExitToSharedSpace: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val hasLiveFeed = state.vaultSlots.any { it.liveSource != LiveFeedSource.SIMULATED } ||
@@ -55,7 +56,7 @@ fun TradingControlPanel(
 
     Box(
         modifier = modifier
-            .width(616.dp)
+            .width(if (onExitToSharedSpace != null) 700.dp else 616.dp)
             .height(100.dp)
             .background(Color.Transparent)
             .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -136,6 +137,19 @@ fun TradingControlPanel(
                         onAction(TradingAction.ResetAllPoses)
                     },
                 )
+
+                if (onExitToSharedSpace != null) {
+                    VaultOrnamentPill(
+                        label = "多窗口",
+                        active = true,
+                        accentSurface = TradingColors.DeepSapphire,
+                        height = 64.dp,
+                        fontSize = 15.sp,
+                        horizontalPadding = 10.dp,
+                        modifier = Modifier.weight(0.95f),
+                        onClick = onExitToSharedSpace,
+                    )
+                }
             }
 
             // Clean bottom live feed provenance + compliance caption
