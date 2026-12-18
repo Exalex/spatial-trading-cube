@@ -1,14 +1,14 @@
-# PICO Vibe Lab release configuration for 《仿真交易室 MR》 V13.0
-# 2006 中国证券营业部黑底红绿 LED 仿真大屏 × 18 标的全球实时行情 × 红涨绿跌 3D 立体 K 线
-# PICO Space Program 2026 参赛作品 / PICO OS 6 Spatial SDK 6.3.4
+# PICO Vibe Lab release configuration for 《仿真交易室 MR》 V13.1
+# 核心主体：PICO OS 6 官方 Shared Space MR 多窗口 3D 立体 K 线盯盘（桌边控台 + 最多 4 扇 Form.Volumetric 挂件窗 + 异动副窗）
+# 彩蛋：一键切入 2006 中国证券营业部黑底红绿 LED 仿真大厅（5.53m 超大屏 COS 彩蛋）
 
 app:
   # Required, max 50 characters
   name: "仿真交易室 MR"
   # Required, max 80 characters
-  slogan: "把 2006 证券营业部黑底红绿 LED 大屏搬进眼前！18 标的实时跳动 × 3D 立体 K 线。"
+  slogan: "PICO 官方空间 MR 多窗口 3D 盯盘不挡主屏，外加 2006 证券营业部 LED 大屏彩蛋！"
   # Required, max 1000 characters; MUST start with 【PICO Space Program 参赛作品】 for contest tracking
-  description: "【PICO Space Program 参赛作品】\n《仿真交易室 MR》——专为 PICO Space Pro（PICO OS 6）打造的 2006 中国证券营业部仿真交易大厅，戴上头显直接置身 3.92m 挑高黑底红绿 LED 行情墙前，18 标的全球核心资产实时跳动！\n\n📺 超大 1920×560 黑底红绿点阵 LED 行情大屏：纯黑底板 + 微点阵扫描线 + 红涨绿跌黄表头；顶部红色电子联播条 + 超大 4 大指数条（上证指数 / 深证成指 / 恒生指数 / 标普 500），下方 3 列×6 行共 18 个全球核心标的实时跳动。腾讯财经主源 + 新浪/东财/OKX/Gate/Binance 多源冗余，免登录、免 API Key，弱网自动降级仿真。\n\n👁️ 眼控点屏出 3D 立体 K 线：扫视大屏任意行自动高亮，轻捏即可拉出前景 44 根立体 K 线（严格红涨绿跌 + 琥珀金 MA5 + 3D 成交量），支持拖拽与一键「归位」，桩机稳固不遮挡大屏。\n\n🏛️ 真素材 PBR 复刻 2006 营业部 · 彩蛋营业厅与多种形态：默认主界面为仿真交易室全景——600mm 亮面地砖、声学格栅吊顶 + 12 块嵌入式百叶日光灯箱、红蓝饰条方柱与花岗岩柱础、深红护墙板、玻璃服务柜台四大中文灯箱窗口、复古石英挂钟、公告栏、蓝灰冲孔铁艺连排座椅、自助委托 CRT 与绿植；点击「营业厅(彩蛋)」可切入仿真营业厅彩蛋模式，同时提供「前排看盘座」双 CRT 木纹柜台与「夜间大屏」专注形态。\n\n> 100% 纯公开行情只读可视化，不提供交易下单、无私钥采集；常驻「纯行情可视化与财经资讯聚合工具 · 不提供交易下单 · 非投资建议」及「股市有风险 入市需谨慎」提示。"
+  description: "【PICO Space Program 参赛作品】\n《仿真交易室 MR》——专为 PICO Space Pro（PICO OS 6）打造的原生 Shared Space MR 多窗口 3D 盯盘应用，附带隐藏彩蛋：1:1 复刻 2006 中国证券营业部黑底红绿 LED 行情大厅！\n\n🪟 核心主体 · PICO 官方空间 MR 多窗口盯盘：\n• 默认桌边 3×6 微缩控台（DeskDock），与浏览器 / 电脑串流 / 文档 0° 主工作屏完全共存，绝不遮挡。\n• 一键「上方摆一排 (3D×3)」展开最多 4 扇独立 Form.Volumetric 3D 立体 K 线体积挂件窗（44 根红涨绿跌立体蜡烛 + 琥珀金 MA5 + 3D 成交量 + 琥珀脉冲光环与 3D 定向预警音），WorldScale.Dynamic 远距清晰。\n• 独立「AI 技术归因 & 突破预警」副窗：15m/1H/4H/日K 多周期，实时计算 RSI(14)、MA5/MA20 金叉、VPVR POC 与支撑阻力。\n\n🎉 沉浸彩蛋（COS 游戏）· 2006 中国证券营业部仿真大厅：\n• 点控台「仿真营业厅(彩蛋)」一键切入 3.92m 挑高营业部大厅：5.53m×1.61m 超大黑底红绿黄点阵 LED 大屏实时跳动 18 个全球核心标的，严格红涨绿跌。\n• 真 PBR 贴图复刻 600mm 亮面地砖、12 块嵌入式百叶日光灯箱吊顶、红蓝饰条方柱、玻璃服务柜台中文灯箱、复古石英钟、蓝灰冲孔铁艺长椅、自助委托 CRT；并可切换「前排看盘座（木纹柜台+刷卡键盘+白瓷茶杯+双 CRT）」与「夜间大屏」。\n\n📡 18 标的全球实时行情（多源冗余）：\n加密双雄（BTC/ETH）+ 美股 8 巨头 + SPX/IXIC/DJI + 恒生 HSI/腾讯 00700.HK + A 股三大指数；腾讯财经主源 + 新浪/东财/OKX/Gate/Binance 热备，免登录 60 根真实 K 线。\n\n> 100% 纯公开行情只读可视化，不提供交易下单、无私钥采集；常驻「股市有风险 入市需谨慎 · 非投资建议」。"
   # Required, select 1 preset content tag key
   tags:
     - vibelab_server_vibe_app_tag_productivity
@@ -20,10 +20,10 @@ app:
   landscape: "./store-assets/poster_wide_2560x1440.jpg"
   # Required: 1-7 images, JPG/JPEG/PNG, 2560x1440px (16:9), <= 5MB each
   detail_images:
-    - "./store-assets/screenshot_01_hall_led_hero.png"
-    - "./store-assets/screenshot_02_trader_desk_crt.png"
-    - "./store-assets/screenshot_03_night_big_board.png"
-    - "./store-assets/screenshot_04_spatial_depth_kline.png"
+    - "./store-assets/screenshot_01_shared_space_mr_main.png"
+    - "./store-assets/screenshot_02_hall_easter_egg_led.png"
+    - "./store-assets/screenshot_03_night_dark_focus.png"
+    - "./store-assets/screenshot_04_hall_wide_easter_egg.png"
   # Optional: 0-3 items; file .mp4 (1080p/1440p, <= 500MB), cover 2560x1440px JPG/PNG <= 5MB
   videos:
     - file: "./store-assets/promo_demo_1080p.mp4"
@@ -31,13 +31,13 @@ app:
 
 version:
   # Required, max 50 characters
-  name: "13.0.0"
+  name: "13.1.0"
   # Required, max 1000 characters
-  notes: "V13.0.0 仿真交易室 MR 重大升级 🎉 1）应用正式改名为《仿真交易室 MR》，启动即直达 2006 中国证券营业部仿真 MR 主界面，移除冲突的 Shared Space 浮窗入口；2）LED 黑底红绿点阵大行情屏整体扩大至 5.53m×1.61m（1920×560dp）逼近全视野，红涨绿跌 18 标的实时行情清晰震撼；3）「营业厅」改为彩蛋模式，可一键切换「营业厅(彩蛋) / 前排看盘座 / 夜间大屏」三形态；4）宣传视频重制：以第一人称空间纵深漫游与超大 LED 墙视觉为主打，配合红绿 3D K 线光影律动。"
+  notes: "V13.1.0 架构纠偏与真 3D 动画升级 🎉 1）恢复 PICO OS 6 官方 Shared Space MR 主体：默认启动为桌边 3×6 微缩控台（DeskDock）+ 最多 4 扇独立 Form.Volumetric 3D K 线挂件窗 + 异动归因副窗，与主工作屏完全共存；2）将 2006 中国证券营业部黑底红绿 LED 仿真大厅改为隐藏彩蛋（COS 游戏），控台一键进入，5.53m×1.61m 超大 LED 屏 + 三形态（营业厅彩蛋 / 前排看盘座双 CRT / 夜间大屏）；3）宣传片彻底重做：720 帧逐帧 WebGL2 实时 3D 渲染，真实镜头环绕/推进/切换双场景，动态 LED 跳动 + 3D 蜡烛呼吸律动 + 脉冲光环与眼控射线，绝非静态图幻灯片。"
   # Optional: contact email, max 155 bytes
   contact_email: "794751689@qq.com"
   # Optional: review notes, max 1000 characters
-  review_notes: "合规与只读声明：本应用为 100% 纯公开金融行情三维可视化与财经资讯聚合效率工具，仅读取公开只读行情接口（腾讯财经 qt.gtimg.cn / web.ifzq.gtimg.cn、新浪财经 hq.sinajs.cn、东方财富 public API 及 Gate.io/OKX/Binance 公开只读 K 线接口，弱网/离线自动降级本地仿真），不提供任何交易撮合或下单功能，不接受、不存储、不传输任何交易所 API 私钥或资金密码，界面常驻「纯行情可视化与财经资讯聚合工具 · 不提供交易下单 · 非投资建议」免责声明及「股市有风险 入市需谨慎」提示。操作指南：支持 PICO OS 6 eye_hand 裸手眼控与手柄射线操作——启动即进入仿真交易室 MR 主界面，眼控扫视大屏任意行轻捏即可切换并拉出前景 3D 立体 K 线；底部悬浮控制条可在「营业厅(彩蛋) / 前排看盘座 / 夜间大屏 / 切标的 / 归位」间切换。资产与隐私说明：全部 PBR .glb 3D 模型（cn2006_brokerage_hall.glb / cn2006_trader_desk.glb 等）、cn2006_brokerage.hdr 环境贴图、48kHz 空间音频与 1024×1024 分层空间图标均由项目内原创 Python 脚本（CC0）生成，不上传摄像头画面或眼动原始生物数据。"
+  review_notes: "合规与只读声明：本应用为 100% 纯公开金融行情三维可视化与财经资讯聚合效率工具，仅读取公开只读行情接口（腾讯财经 qt.gtimg.cn / web.ifzq.gtimg.cn、新浪财经 hq.sinajs.cn、东方财富 public API 及 Gate.io/OKX/Binance 公开只读 K 线接口，弱网/离线自动降级本地仿真），不提供任何交易撮合或下单功能，不接受、不存储、不传输任何交易所 API 私钥或资金密码，界面常驻「纯行情可视化与财经资讯聚合工具 · 不提供交易下单 · 非投资建议」免责声明及「股市有风险 入市需谨慎」提示。操作指南：支持 PICO OS 6 eye_hand 裸手眼控与手柄射线操作——启动默认在 PICO Shared Space 官方空间内显示桌边微缩控台，点击「上方摆一排 (3D×3)」可横向并排展开最多 4 扇独立 3D 体积挂件窗；点击「异动预警副窗」展开技术归因；点击「仿真营业厅(彩蛋)」一键进入 2006 证券营业部沉浸大厅并在「营业厅(彩蛋)/前排看盘座/夜间大屏」间切换，点「多窗口」随时返回。资产与隐私说明：全部 PBR .glb 3D 模型（cn2006_brokerage_hall.glb / cn2006_trader_desk.glb 等）、cn2006_brokerage.hdr 环境贴图、48kHz 空间音频与 1024×1024 分层空间图标均由项目内原创 Python 脚本（CC0）生成，不上传摄像头画面或眼动原始生物数据。"
 
 build:
   # Required: https://github.com/<owner>/<repo>
@@ -45,7 +45,7 @@ build:
   # Required: public | private
   repo_visibility: "public"
   # Optional for CLI (defaults to local git HEAD); required for web form: 40-char commit SHA
-  commit_sha: "6f6c7f3736defd45c60bbeec83de0817d8d52baa"
+  commit_sha: ""
   # Required: android_spatial | unity | ue | godot | custom
   tech_stack: "android_spatial"
   # Required: Claude Code | Codex CLI | Cursor | GitHub Copilot | Trae CLI | Antigravity CLI | custom

@@ -48,9 +48,9 @@ fun TradingControlPanel(
         state.klineSeries.values.any { it.liveSource != LiveFeedSource.SIMULATED }
 
     val captionText = if (hasLiveFeed) {
-        "仿真交易室 MR · 18 标的实时点阵大屏 · 红涨绿跌 · 纯行情可视化非投资建议"
+        "LIVE 腾讯财经 · Gate.io 18 标的实时行情 · 红涨绿跌 · 彩蛋：2006 仿真营业厅"
     } else {
-        "仿真交易室 MR · SIM 60 根 K 线 · 红涨绿跌 · 纯行情可视化非投资建议"
+        "SIM 仿真 60 根 K 线 · 18 标的实时行情 · 彩蛋：2006 仿真营业厅"
     }
 
     Box(

@@ -1,10 +1,11 @@
 VIDEO: d:\workspace\antiWorkspace\picoApp\projects\05-spatial-trading-cube\store-assets\promo_demo_1080p.mp4
-SIZE: 22232625 bytes (21.20 MB)
-DURATION: 24.0s @ 30fps 1920x1080 H.264 yuv420p + AAC 48kHz stereo
-FRAME scene1_title         t= 1.2s mean= 59.0 std=42.0 p95= 83.3 clip>245= 2.1%
-FRAME scene2_hall_hero     t= 4.2s mean=122.5 std=89.8 p95=237.0 clip>245= 1.1%
-FRAME scene3_pushin_kline  t= 8.0s mean=111.0 std=87.6 p95=237.7 clip>245= 1.7%
-FRAME scene4_desk_crt      t=12.6s mean=126.5 std=90.0 p95=236.7 clip>245= 1.1%
-FRAME scene5_night_focus   t=16.2s mean= 99.8 std=86.3 p95=229.0 clip>245= 0.5%
+SIZE: 36032317 bytes (34.36 MB)
+DURATION: 24.0s @ 30fps 1920x1080 H.264 yuv420p + AAC 48kHz stereo (720 frames live WebGL2 3D rendered)
+FRAME act1_mr_main_body            t= 2.0s mean= 76.3 std=61.6 p95=184.7 clip>245= 0.2%
+FRAME act2_volumetric_kline_macro  t= 6.4s mean= 85.8 std=65.8 p95=211.3 clip>245= 0.3%
+FRAME act3_hall_wide_easter_egg    t=10.4s mean=151.8 std=84.9 p95=236.0 clip>245= 1.5%
+FRAME act4_led_board_closeup       t=14.0s mean= 44.4 std=64.8 p95=209.0 clip>245= 0.2%
+FRAME act5_night_dark_focus        t=18.6s mean=146.5 std=83.5 p95=233.3 clip>245= 0.3%
+FRAME act6_outro                   t=22.0s mean=145.6 std=85.7 p95=234.3 clip>245= 0.8%
 
 RESULT: QA PASS

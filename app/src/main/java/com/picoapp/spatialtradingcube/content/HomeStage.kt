@@ -176,7 +176,13 @@ fun HomeStage() {
                             }
                             store.dispatch(action)
                         },
-                        onExitToSharedSpace = null,
+                        onExitToSharedSpace = {
+                            store.dispatch(TradingAction.SetImmersiveHallActive(false))
+                            coroutineScope.launch {
+                                runCatching { navigator.openWindowContainer(SpatialContainerIds.DOCK_WINDOW) }
+                                runCatching { navigator.closeStage() }
+                            }
+                        },
                     )
                 }
             }
