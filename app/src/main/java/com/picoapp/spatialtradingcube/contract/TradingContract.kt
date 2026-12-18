@@ -78,7 +78,11 @@ object TradingConstants {
     const val SCULPTURE_CANDLE_COUNT: Int = 48
     const val CANYON_RIDGE_SEGMENTS: Int = 10
 
-    // V9 Approved High-Tech Luxury 3-Mode Terminal (now mapped to V11 1990s NYSE Retro Hall modes)
+    // Main LED big board portrait framing (larger screen fill)
+    const val LED_BOARD_WIDTH_M: Float = 5.53f
+    const val LED_BOARD_HEIGHT_M: Float = 1.61f
+    const val LED_BOARD_CENTER_Y: Float = 2.52f
+    const val LED_BOARD_FRONT_Z: Float = -3.34f
     const val V9_CANDLE_COUNT: Int = 44
     const val V9_SAPPHIRE_STEP_COUNT: Int = 12
     val V9_SKYLINE_BRIDGE_ANCHOR: Vec3 = Vec3(x = 0.0f, y = 1.36f, z = -1.08f)
@@ -315,12 +319,12 @@ data class SculpturePinAnchors(
     val pocPrice: Double,
 )
 
-/** V12 ~2006 Chinese Securities Brokerage Hall Modes (Trading Hall / Front Trader Desk / Night LED Focus) */
+/** V13 Stage-first ~2006 Chinese Securities Brokerage Trading Room Modes */
 enum class HighTechMode(
     val labelZh: String,
     val demoKey: String,
 ) {
-    NYSE_1994_HALL("营业部大厅", "skyline"),
+    NYSE_1994_HALL("仿真营业厅", "skyline"),
     TICKER_DESK("前排看盘座", "console"),
     BIG_BOARD_GALLERY("夜间大屏", "observatory");
 

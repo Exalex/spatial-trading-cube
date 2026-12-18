@@ -282,7 +282,7 @@ class TradingStageController(
         chartStageRoot.components.get<TransformComponent>()?.apply {
             position = CN2006_CHART_ANCHOR
             eulerAngles = EulerAngles(0f, 0f, 0f)
-            scaleVector = Vector3(1.0f, 1.0f, 1.0f)
+            scaleVector = Vector3(1.18f, 1.12f, 1.0f)
         }
 
         candleRigs.clear()
@@ -1007,7 +1007,7 @@ class TradingStageController(
         const val NYSE_PODIUM_ROOT_NAME = "v12_hall_root"
         const val TICKER_DESK_ROOT_NAME = "v12_trader_desk_root"
         const val TRADING_PIT_ROOT_NAME = "v12_night_focus_root"
-        val CN2006_CHART_ANCHOR = Vector3(0.0f, 1.12f, -1.38f)
+        val CN2006_CHART_ANCHOR = Vector3(0.0f, 1.14f, -1.28f)
         private const val CANDLE_COUNT = TradingConstants.V9_CANDLE_COUNT
 
         private var systemRefCount = 0

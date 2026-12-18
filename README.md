@@ -1,9 +1,9 @@
-# 💎 HoloDesk 3D · 空间交易终端（V12 2006 中国证券营业部黑底红绿点阵大屏 × Shared Space 多窗口）
+# 💎 仿真交易室 MR · 2006 中国证券营业部仿真交易大厅（V13.0 空间沉浸版）
 
 > **【PICO Space Program 参赛作品】**  
-> **PICO Space Pro (PICO OS 6) 原生 Shared Space 多窗口 3D 体积盯盘终端 + 2006 营业部沉浸大厅** · Package: `com.picoapp.spatialtradingcube` (`12.1.0`)  
-> **技术栈**: PICO CLI + **PICO Spatial SDK `6.3.4`** (`Kotlin` + `Jetpack Compose Spatial` + `Form.Volumetric` 多窗 3D ECS PBR + `ObjectAudioComponent` 3D HRTF 空间音频 + `WorldAnchor` 6DoF 持久化)  
-> **设计语言**: 2006 中国证券营业部纯黑底红涨绿跌点阵 LED 大屏 × 600mm 亮面地砖 × 声学格栅吊顶日光灯箱 × 暗蓝暗红饰条方柱 × 老式 CRT/刷卡键盘 
+> **PICO Space Pro (PICO OS 6) 原生 Stage-first MR 空间应用** · Package: `com.picoapp.spatialtradingcube` (`13.0.0`)  
+> **技术栈**: PICO CLI + **PICO Spatial SDK `6.3.4`** (`Kotlin` + `Jetpack Compose Spatial` + ECS PBR 3D + `ObjectAudioComponent` 空间音频 + `WorldAnchor` 6DoF 持久化)  
+> **视觉主印象**: 5.53m×1.61m 黑底红绿黄点阵 LED 大屏 × 3.92m 挑高 2006 营业部真 PBR 空间 × 低空红涨绿跌 3D 立体 K 线 
 > **合规声明**: 纯公开行情三维可视化与财经资讯聚合工具 · 不提供交易下单 · 免填私钥 · 非投资建议（*Read-only public market data visualization only, not financial advice.*）
 
 ---
@@ -19,9 +19,10 @@ V10 基于 PICO Spatial SDK `6.3.4` 原生多窗口容器体系重构为 **「Sh
    - **独立 3D K 线体积挂件（`Form.Volumetric`, 最多同时展开 4 扇）**：每只标的都是一扇独立的无框 3D 立体 K 线雕塑窗（44 根 PBR 翡翠/宝石红蜡烛 + 铂金影线 + 液态金 `MA5` + 枪灰 3D 成交量 + 冰川青现价激光 + 琥珀金预警脉冲光环 + 3D 定向预警音）。
    - **一键「上方摆一排 (3D×3)」**：基于 `Placement.top / left / right` 自动将 `NVDA`、`BTC-USDT`、`TSLA` 三扇独立 3D 体积窗横向并排展开在主屏上方，全交由 PICO OS 6 原生抓手条 + `WorldScale.Dynamic`（推远自动等视角清晰）自由拖放，**永不锁死、永不飞走**。
    - **独立「AI 异动归因 & 价位预警」副窗（`Form.Planar`, `Placement.right`）**：实时计算 60 根 K 线 `RSI(14)`、`MA5/MA20` 金叉死叉、量能放大倍数、`VPVR POC` 筹码峰与 20 根支撑/阻力，支持一键设 `±1%` 突破警戒线与光环+空间音演练。
-2. **按需一键进入 V12 Full Space 2006 中国证券营业部沉浸大厅（`openStage` / `closeStage`）**
-   - 整面墙拉丝铝框纯黑底红绿黄点阵 LED 大屏（18 标的均可眼控点选拉出前景低空 3D K 线）+ 立体红字「证券交易大厅」+ 红底白字「股市有风险 入市需谨慎」标语 + 复刻 600mm 亮面地砖 / 声学格栅日光灯箱 / 红蓝饰条方柱 / 石英挂钟 / 公告栏 / 蓝灰冲孔铁艺座椅 / 自助刷卡机；
-   - 三形态自由切换：**营业部大厅**（全景）、**前排看盘座**（木纹柜台 + 刷卡复古键盘 + 白瓷茶杯 + 双 CRT）、**夜间大屏**（关灯压暗，专注中枢屏与 3D K 线），全场统一红涨绿跌。
+2. **V13 Stage-first 启动直达 2006 营业部仿真交易室 MR 主界面**
+   - 移除与主界面冲突的 Shared Space 浮窗入口，启动即进入 3.92m 挑高仿真营业部大厅；
+   - 5.53m×1.61m（1920×560dp）黑底红绿点阵 LED 大屏（18 标的均可眼控点选拉出前景 3D K 线）+ 立体红字「证券交易大厅」+ 红底白字「股市有风险 入市需谨慎」标语；
+   - 三形态自由切换：**营业厅(彩蛋)**（全景）、**前排看盘座**（木纹柜台 + 刷卡复古键盘 + 白瓷茶杯 + 双 CRT）、**夜间大屏**（关灯压暗，专注中枢屏与 3D K 线），全场统一红涨绿跌。
 3. **100% 真实全球 18 标的公开行情（多源冗余 · 稳）**
    - **加密 2 标的（`BTC-USDT` / `ETH-USDT`）**：OKX Public V5 → Gate.io Public V4 → Binance Public V3 三源自动热备，多周期真实 OHLCV K 线；
    - **美股 8 大巨头（`NVDA / AAPL / MSFT / TSLA / META / AMZN / GOOGL / AVGO`）+ 3 大美股指数（`SPX 标普500 / IXIC 纳斯达克 / DJI 道琼斯`）**：腾讯财经 `qt.gtimg.cn` + `usfqkline/get` 真实 60 根日 K 与盘中实时报价，新浪财经 `hq.sinajs.cn` 与东方财富 Push API 作为二级/三级冗余；

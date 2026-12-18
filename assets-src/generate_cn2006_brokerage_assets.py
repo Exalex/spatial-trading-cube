@@ -1224,8 +1224,8 @@ def build_cn2006_brokerage_hall(models_dir: str) -> Tuple[int, int]:
 
     # 6. GIANT FRONT-WALL LED BIG BOARD HOUSING (MOUNTED HIGH: center y=2.60, width 5.20m x height 1.56m)
     # Inner screen opening = 4.98m x 1.45m -> matches Compose 1920x560dp panel scaled 2.593x
-    board_w, board_h = 5.20, 1.58
-    board_y = 2.60
+    board_w, board_h = 5.90, 1.80
+    board_y = 2.52
     frame_t = 0.085
     frame_d = 0.14
     board_z = Z_FRONT + 0.075
@@ -1257,14 +1257,14 @@ def build_cn2006_brokerage_hall(models_dir: str) -> Tuple[int, int]:
     # Spans y=3.40..3.86, x in [-2.40, +2.40]
     b.add_quad(
         m_sign,
-        (-2.40, 3.40, Z_FRONT + 0.04),
-        (2.40, 3.40, Z_FRONT + 0.04),
-        (2.40, 3.86, Z_FRONT + 0.04),
-        (-2.40, 3.86, Z_FRONT + 0.04),
+        (-2.40, 3.42, Z_FRONT + 0.04),
+        (2.40, 3.42, Z_FRONT + 0.04),
+        (2.40, 3.88, Z_FRONT + 0.04),
+        (-2.40, 3.88, Z_FRONT + 0.04),
     )
 
     # 8. WALL CLOCK mounted clearly visible left of the board on front wall
-    clock_x, clock_y, clock_z = -2.92, 2.76, Z_FRONT + 0.06
+    clock_x, clock_y, clock_z = -3.38, 2.72, Z_FRONT + 0.06
     b.add_cylinder(m_aluminum, radius=0.24, height=0.06, center=(clock_x, clock_y, clock_z), axis="z", segs=24)
     b.add_cylinder(m_clock, radius=0.215, height=0.014, center=(clock_x, clock_y, clock_z + 0.034), axis="z", segs=24)
 

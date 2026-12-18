@@ -176,13 +176,7 @@ fun HomeStage() {
                             }
                             store.dispatch(action)
                         },
-                        onExitToSharedSpace = {
-                            store.dispatch(TradingAction.SetImmersiveHallActive(false))
-                            coroutineScope.launch {
-                                runCatching { navigator.openWindowContainer(SpatialContainerIds.DOCK_WINDOW) }
-                                runCatching { navigator.closeStage() }
-                            }
-                        },
+                        onExitToSharedSpace = null,
                     )
                 }
             }
@@ -224,13 +218,13 @@ fun HomeStage() {
         audioController.initialize(content)
         audioController.startBgm()
 
-        // 2. Giant Wall-Mounted Black LED Big Board flush inside the elevated 5.20m x 1.58m brushed-aluminum frame!
-        // 1920dp x 560dp at scale 2.593 -> ~4.98m x 1.45m, centered at y = 2.60m on front wall (z = -3.44m)
+        // 2. Giant Wall-Mounted Black LED Big Board adapted to enlarged 5.92m x 1.73m framed view
+        // 1920dp x 560dp at scale 2.88 -> ~5.53m x 1.61m, centered at y = 2.58m, z = -3.34m
         attachments.entity(PANEL_CN2006_LED_BIG_BOARD)?.let { panel ->
             panel.components.get<TransformComponent>()?.apply {
-                position = Vector3(0.0f, 2.60f, -3.44f)
+                position = Vector3(0.0f, 2.52f, -3.34f)
                 eulerAngles = EulerAngles(0f, 0f, 0f)
-                scaleVector = Vector3(2.593f, 2.593f, 1.0f)
+                scaleVector = Vector3(2.88f, 2.88f, 1.0f)
             }
             panel.enabled = initialShow
             stageController.attachStaticWorldPanel(panel)
@@ -240,9 +234,9 @@ fun HomeStage() {
         // 3. Sleek Native Material.Regular Foreground Control Bar (low hand-height, never blocks K-line or LED wall)
         attachments.entity(PANEL_TRADING_CONTROL)?.let { panel ->
             panel.components.get<TransformComponent>()?.apply {
-                position = Vector3(0.0f, 0.86f, -0.88f)
+                position = Vector3(0.0f, 0.80f, -0.82f)
                 eulerAngles = EulerAngles(-20f, 0f, 0f)
-                scaleVector = Vector3(0.56f, 0.56f, 0.56f)
+                scaleVector = Vector3(0.58f, 0.58f, 0.58f)
             }
             stageController.attachStaticWorldPanel(panel)
         }
@@ -250,9 +244,9 @@ fun HomeStage() {
         // 4. Compact Black-LED Telemetry Header hovering right above the low 3D K-line cluster
         attachments.entity(PANEL_V9_HEADER)?.let { panel ->
             panel.components.get<TransformComponent>()?.apply {
-                position = Vector3(0.0f, 1.31f, -1.36f)
+                position = Vector3(0.0f, 1.34f, -1.26f)
                 eulerAngles = EulerAngles(0f, 0f, 0f)
-                scaleVector = Vector3(0.60f, 0.60f, 0.60f)
+                scaleVector = Vector3(0.62f, 0.62f, 0.62f)
             }
             panel.enabled = initialShow
             stageController.attachHudPanel(panel)
@@ -262,9 +256,9 @@ fun HomeStage() {
         // 5. Compact 4-Level Price Axis hugging right edge of the low 3D K-line cluster
         attachments.entity(PANEL_V9_PRICE_AXIS)?.let { panel ->
             panel.components.get<TransformComponent>()?.apply {
-                position = Vector3(0.335f, 1.125f, -1.36f)
+                position = Vector3(0.385f, 1.14f, -1.26f)
                 eulerAngles = EulerAngles(0f, -6f, 0f)
-                scaleVector = Vector3(0.64f, 0.64f, 0.64f)
+                scaleVector = Vector3(0.66f, 0.66f, 0.66f)
             }
             panel.enabled = initialShow
             stageController.attachHudPanel(panel)

@@ -210,7 +210,7 @@ fun DeskDockWindow() {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "HoloDesk 3D",
+                    text = "仿真交易室 MR",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = TradingColors.InkPrimary,
@@ -332,7 +332,7 @@ fun DeskDockWindow() {
             )
 
             DockActionButton(
-                label = "营业部大屏大厅",
+                label = "仿真营业厅(彩蛋)",
                 highlighted = state.immersiveHallActive,
                 accentBg = TradingColors.ActiveCtaSurface,
                 accentBorder = DockEmerald,

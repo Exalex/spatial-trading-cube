@@ -20,46 +20,32 @@
         <activity
             android:name=".platform.LaunchActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:theme="@style/Theme.SpatialTradingCubeTheme">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- V10 Shared Space Multi-Window Entry: Compact Desk-Edge Obsidian Control Dock -->
+            <!-- V13 Stage-first MR: launches directly into the immersive 2006 CN Brokerage Trading Room -->
             <meta-data
-                android:name="pico.spatial.windowcontainer.id"
-                android:value="holodesk_desk_dock" />
-            <!-- "1" = Form.Planar (coexists in Shared Space alongside user's work browser / PC stream) -->
+                android:name="pico.spatial.stage.id"
+                android:value="SpatialTradingStage" />
             <meta-data
-                android:name="pico.spatial.windowcontainer.style"
+                android:name="pico.spatial.stage.style"
                 android:value="1" />
             <meta-data
-                android:name="pico.spatial.windowcontainer.defaultsize"
-                android:value="780x290" />
-            <meta-data
-                android:name="pico.spatial.windowcontainer.defaultsize.unit"
-                android:value="dp" />
-            <!-- "1" = ContainerResizeType.ContentMinSize -->
-            <meta-data
-                android:name="pico.spatial.windowcontainer.resizetype"
+                android:name="pico.spatial.stage.upperlimb"
                 android:value="1" />
-            <!-- "0" = ContainerResizeRestriction.NonUniformResizable -->
             <meta-data
-                android:name="pico.spatial.windowcontainer.resizerestriction"
+                android:name="pico.spatial.stage.immersion"
+                android:value="100" />
+            <meta-data
+                android:name="pico.spatial.stage.immersion_min"
                 android:value="0" />
-            <!-- "1" = WorldScale.Dynamic (crisp and legible at any distance) -->
             <meta-data
-                android:name="pico.spatial.windowcontainer.worldscaletype"
-                android:value="1" />
-            <!-- "0" = CaptionBarType.Default (native PICO OS 6 grab bar always available) -->
-            <meta-data
-                android:name="pico.spatial.windowcontainer.captionbar"
-                android:value="0" />
-            <!-- "1" = Material.Regular native spatial glass surface -->
-            <meta-data
-                android:name="pico.spatial.windowcontainer.materialbackground"
-                android:value="1" />
+                android:name="pico.spatial.stage.immersion_max"
+                android:value="100" />
         </activity>
 
         <meta-data

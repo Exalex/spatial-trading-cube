@@ -27,16 +27,15 @@ import com.picoapp.spatialtradingcube.contract.TradingAction
 import com.picoapp.spatialtradingcube.contract.TradingUiState
 
 /**
- * V12 Sleek Native PICO OS 6 `Material.Regular` Foreground Control Bar
- * (`780.dp × 100.dp`, `cornerRadius = 38.dp`).
+ * V13 Stage-first Native PICO OS 6 `Material.Regular` Foreground Control Bar
+ * (`640.dp × 100.dp`, `cornerRadius = 38.dp`).
  *
  * Single crisp `eye_hand` row (`64.dp` button height, `10.dp` spacing, `spatialHoverEffect()`):
- * - `[营业部大厅]` (`SetHighTechMode(NYSE_1994_HALL)`)
+ * - `[营业厅(彩蛋)]` (`SetHighTechMode(NYSE_1994_HALL)`)
  * - `[前排看盘座]` (`SetHighTechMode(TICKER_DESK)`)
  * - `[夜间大屏]` (`SetHighTechMode(BIG_BOARD_GALLERY)`)
  * - `[切标的]` (`CycleActiveSlot(1)`)
  * - `[归位]` (`ResetAllPoses`)
- * - `[多窗口]` (Exit to Shared Space DeskDock)
  */
 @Composable
 fun TradingControlPanel(
@@ -49,9 +48,9 @@ fun TradingControlPanel(
         state.klineSeries.values.any { it.liveSource != LiveFeedSource.SIMULATED }
 
     val captionText = if (hasLiveFeed) {
-        "LIVE 腾讯财经 · Gate.io 18 标的实时点阵大屏 · 红涨绿跌 · 纯行情可视化非投资建议"
+        "仿真交易室 MR · 18 标的实时点阵大屏 · 红涨绿跌 · 纯行情可视化非投资建议"
     } else {
-        "SIM 仿真 60 根 K 线 · 18 标的实时点阵大屏 · 红涨绿跌 · 纯行情可视化非投资建议"
+        "仿真交易室 MR · SIM 60 根 K 线 · 红涨绿跌 · 纯行情可视化非投资建议"
     }
 
     Box(
@@ -74,7 +73,7 @@ fun TradingControlPanel(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 VaultOrnamentPill(
-                    label = "营业部大厅",
+                    label = "营业厅(彩蛋)",
                     active = state.highTechMode == HighTechMode.NYSE_1994_HALL,
                     accentSurface = TradingColors.ActiveCtaSurface,
                     height = 64.dp,
