@@ -1,0 +1,10 @@
+VIDEO: d:\workspace\antiWorkspace\picoApp\projects\05-spatial-trading-cube\store-assets\promo_demo_1080p.mp4
+SIZE: 4722075 bytes (4.50 MB)
+DURATION: 22.4s @ 30fps 1920x1080 H.264 yuv420p + AAC 48kHz stereo
+FRAME scene1_title         t= 1.2s mean= 61.0 std=41.7 p95= 88.0 clip>245= 1.7%
+FRAME scene2_hall_led      t= 4.8s mean=134.9 std=88.8 p95=237.3 clip>245= 1.0%
+FRAME scene3_trader_desk   t= 9.2s mean=122.6 std=91.6 p95=233.0 clip>245= 2.5%
+FRAME scene4_night_focus   t=13.4s mean= 99.2 std=70.2 p95=200.7 clip>245= 0.0%
+FRAME scene5_shared_row    t=17.8s mean= 37.4 std=26.7 p95= 60.3 clip>245= 0.1%
+
+RESULT: QA PASS
