@@ -61,6 +61,8 @@ fun LiveTipPinLabel(
         LiveFeedSource.LIVE_OKX -> "LIVE OKX"
         LiveFeedSource.LIVE_GATE -> "LIVE Gate"
         LiveFeedSource.LIVE_BINANCE -> "LIVE Binance"
+        LiveFeedSource.LIVE_EASTMONEY -> "LIVE 东方财富"
+        LiveFeedSource.LIVE_SINA -> "LIVE 新浪财经"
         LiveFeedSource.SIMULATED -> "SIM 仿真"
     }
     val formattedPrice = if (livePrice > 0.0) {

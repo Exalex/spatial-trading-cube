@@ -2,7 +2,6 @@ package com.picoapp.spatialtradingcube.scene
 
 import android.util.Log
 import com.pico.spatial.core.container.SpatialViewContent
-import com.pico.spatial.core.ecs.AnchorComponent
 import com.pico.spatial.core.ecs.CollisionComponent
 import com.pico.spatial.core.ecs.DirectionalLightComponent
 import com.pico.spatial.core.ecs.Entity
@@ -54,65 +53,56 @@ import kotlinx.coroutines.yield
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
-import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * V9 Approved High-Tech Luxury 3-Mode Mixed-Reality ECS Stage Controller:
- * - **Mode 1 (`OBSIDIAN_SKYLINE` — Default Hero)**: Sweeping curved brushed gunmetal-titanium floating
- *   bridge + 12 dark smoked-obsidian skyscraper monoliths with 45° mirror-chrome roof caps & internal
- *   vertical emerald/ruby/gold laser filaments + center open-air 44-candle 3D OLED K-line, liquid-gold
- *   `MA5` spline, brushed-gunmetal 3D volume pillars & 3 hairline platinum price grids.
- * - **Mode 2 (`VOLUMETRIC_CONSOLE`)**: Anodized matte carbon-black & 35° brushed-titanium desktop
- *   console + glossy dark-sapphire optical well + 12 translucent glowing blue-sapphire stepped 3D
- *   orderbook/depth liquidity terraces behind the 44-candle 3D K-line & dual `MA5` (gold) / `MA20` (ice) curves.
- * - **Mode 3 (`HOLOGRAPHIC_OBSERVATORY`)**: Tilted (+16°) brushed-silver-titanium & dark smoked-sapphire
- *   deck + twin razor-thin electric ice-cyan (`#38BDF8`) vertical optical projection beams shooting straight
- *   from the selected deck cell up to the open-air 44-candle 3D K-line + horizontal live cyan laser beam!
+ * V12 Photorealistic ~2006 Chinese Securities Brokerage Trading Hall Stage Controller.
  *
- * Strictly sequential `Dispatchers.IO` + `yield()` per-mode lazy loading keeps boot fast, `PSS <= 265 MB`,
- * `0 ANR`, and `0 Empty texture resource reply`.
+ * Harmonizes authentic early-2000s Chinese brokerage architecture with spatial computing:
+ * - Far Layer (`z = -3.57m`): Full-wall pitch-black LED Big Board in brushed aluminum housing,
+ *   crowned by sculpted crimson "证券交易大厅" + classic red "股市有风险 入市需谨慎" signage,
+ *   flanked by red/blue striped institutional pillars, quartz wall clock, notice boards,
+ *   perforated steel waiting benches, and vintage beige self-service order kiosks.
+ * - Mid Foreground Layer (`y = 1.15m, z = -1.26m`, below eye-level): Floating 44-candle 3D K-line
+ *   sculpture using strict Chinese market colors (RED = UP, GREEN = DOWN, AMBER GOLD = MA5) with
+ *   matching red/green 3D volume bars — positioned cleanly below the LED wall so zero rows are blocked.
+ * - Three cohesive spatial modes:
+ *   1. `NYSE_1994_HALL` ("营业部大厅"): Full panoramic 2006 brokerage hall under balanced fluorescent lighting.
+ *   2. `TICKER_DESK` ("前排看盘座"): Adds tactile oak-laminate counter with magnetic-card mechanical keyboard,
+ *      spiral notebook, white ceramic tea mug, and twin outer-flank Qianlong/Dazhihui beige CRT monitors.
+ *   3. `BIG_BOARD_GALLERY` ("夜间大屏"): Dims overhead fluorescent lights & IBL so the pitch-black red/green
+ *      LED Big Board and floating 3D candlesticks glow as the sole luminous focal point.
+ * - Stationary architecture & wall LED board stay rock-solid under `worldPlacedRoot`; dragging only translates
+ *   the foreground 3D K-line cluster (`chartOffsetRoot`) with safe clamping & one-tap reset.
  */
 class TradingStageController(
     private val dispatch: (TradingAction) -> Unit,
 ) {
-    val worldPlacedRoot: Entity = Entity().apply { setName("v9_world_root") }
+    val worldPlacedRoot: Entity = Entity().apply { setName("v12_cn2006_world_root") }
+    val chartOffsetRoot: Entity = Entity().apply { setName("v12_cn2006_chart_offset_root") }
     val chartStageRoot: Entity = Entity().apply { setName(HERO_SCULPTURE_NAME) }
-    val skylineRoot: Entity = Entity().apply { setName(SKYLINE_ROOT_NAME) }
-    val consoleRoot: Entity = Entity().apply { setName(CONSOLE_ROOT_NAME) }
-    val observatoryRoot: Entity = Entity().apply { setName(OBSERVATORY_ROOT_NAME) }
+    private val shellRoot: Entity = Entity().apply { setName("v12_cn2006_hall_root") }
+    private val traderDeskRoot: Entity = Entity().apply { setName(TICKER_DESK_ROOT_NAME) }
 
     private data class CoreModels(
         val iblTex: TextureResource?,
         val candleEmerald: Entity,
         val candleRuby: Entity,
-        val candleLive: Entity,
         val wickPlatinum: Entity,
         val maSegGold: Entity,
         val maSegIce: Entity,
-        val volBarMetal: Entity,
         val gridHairline: Entity,
-        val liveLaserCyan: Entity,
     )
 
     private data class CandleRig(
         val index: Int,
-        val emerald: Entity?,
-        val ruby: Entity?,
-        val live: Entity?,
+        val redUp: Entity,
+        val greenDown: Entity,
         val wick: Entity,
-        val volBar: Entity,
-    )
-
-    private data class SkylineTowerRig(
-        val slotIndex: Int,
-        val holder: Entity,
-        val emerald: Entity,
-        val ruby: Entity,
-        val gold: Entity,
-        val isInnerRight: Boolean,
+        val volRed: Entity,
+        val volGreen: Entity,
     )
 
     private val stageScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -121,46 +111,25 @@ class TradingStageController(
     private var iblTexture: TextureResource? = null
     private var iblEntity: Entity? = null
     private var lightsRoot: Entity? = null
-    private var coolGrazingLight: Entity? = null
-    private var warmGoldLight: Entity? = null
+    private var keyDirectionalLight: Entity? = null
+    private var ceilingFluorescentA: Entity? = null
+    private var ceilingFluorescentB: Entity? = null
+    private var ledWallBounceLight: Entity? = null
+    private var deskTaskLight: Entity? = null
 
     private val prototypes = mutableListOf<Entity>()
     private val builtModes = mutableSetOf<HighTechMode>()
+    private var shellBuilt = false
+    private var deskBuilt = false
 
-    // Shared Open-Air 44-Candle 3D K-Line Core
     private val candleRigs = mutableListOf<CandleRig>()
     private val ma5SegEntities = mutableListOf<Entity>()
     private val ma20SegEntities = mutableListOf<Entity>()
     private val gridHairlineEntities = mutableListOf<Entity>()
-    private var liveLaserCyanEntity: Entity? = null
-
-    // Mode 1: OBSIDIAN_SKYLINE
-    private val skylineTowers = mutableListOf<SkylineTowerRig>()
-
-    // Mode 2: VOLUMETRIC_CONSOLE
-    private val sapphireSteps = mutableListOf<Entity>()
-
-    // Mode 3: HOLOGRAPHIC_OBSERVATORY
-    private var beamLeftEntity: Entity? = null
-    private var beamRightEntity: Entity? = null
-
-    private val anchorManager = VaultAnchorManager(
-        onVaultAnchorBound = { uuid ->
-            dispatch(TradingAction.UpdateVaultPose(sculptureOffset, latestState.vaultPose.rot, uuid))
-        },
-        onSlabAnchorBound = { slotIndex, uuid ->
-            latestState.vaultSlots.getOrNull(slotIndex)?.let { slot ->
-                val pos = slot.customPos ?: TradingConstants.V9_CHART_CENTER_ANCHOR
-                val rot = slot.customRot ?: latestState.vaultPose.rot
-                dispatch(TradingAction.UpdateSlabPose(slotIndex, pos, rot, uuid))
-            }
-        },
-        onAnchorTransformUpdated = { _, _ -> },
-    )
-    private val particleEffects = TradingParticleEffects()
 
     private var latestState: TradingUiState = TradingUiState()
     private var lastAlertPulseSeq: Long = 0L
+    private var lastAppliedLightingMode: HighTechMode? = null
     private var initialized = false
     private var disposed = false
     private var registeredSystemLocally = false
@@ -170,15 +139,12 @@ class TradingStageController(
     private var isDraggingBase = false
     private var lastAppliedVaultPos: Vec3 = TradingConstants.VAULT_DESK_ANCHOR
 
-    // Backwards-compatible getter for legacy call sites
-    var currentHelixSpinYawDeg: Float = 0f
-        private set
-
-    // Throttled accent lighting (~6Hz, >= 35 lm delta -> zero Binder spam!)
     private var lightBreathTimeSec: Float = 0f
     private var accentPulseTimerSec: Float = 0f
     private var lightUpdateCooldownSec: Float = 0f
-    private var lastAppliedLightLm: Float = -1f
+    private var lastAppliedBounceLm: Float = -1f
+
+    private val particleEffects = TradingParticleEffects()
 
     suspend fun initialize(content: SpatialViewContent, initialState: TradingUiState) {
         if (initialized || disposed) return
@@ -189,52 +155,53 @@ class TradingStageController(
         registerSystem()
         registeredSystemLocally = true
 
-        // 1. Sequentially load ONLY Shared Open-Air 3D K-Line Core .glbs + Keynote Studio HDR on Dispatchers.IO
+        // 1. Sequentially load shared 3D K-line core .glbs + calibrated ~2006 indoor fluorescent HDR IBL
         val core = loadCoreModelsSequentially()
         if (disposed) return
 
-        // 2. Mount High-Contrast Keynote / Porsche Studio IBL + Cool-White & Warm-Gold Grazing Lights
+        // 2. Mount indoor IBL + physically balanced fluorescent & LED-bounce lighting
         core.iblTex?.let { iblTex ->
             iblTexture = iblTex
+            val initialIblExp = if (initialState.highTechMode == HighTechMode.BIG_BOARD_GALLERY) 2.5f else 4.15f
             val iblEnt = Entity().apply {
-                setName("v9_studio_ibl")
+                setName("v12_cn2006_ibl")
                 components.set(
                     ImageBasedLightComponent(
                         source = ImageBasedLightSource.Single(iblTex),
-                        intensityExponent = 5.0f,
+                        intensityExponent = initialIblExp,
                     ),
                 )
             }
             content.addEntity(iblEnt)
             iblEntity = iblEnt
         }
-        mountStudioLights(content)
+        mountBrokerageLights(content)
 
-        // 3. Mount World Root + Shared 3D Chart Core + Mode Containers
+        // 3. Mount stationary world root, movable foreground chart root, and architectural shells
         content.addEntity(worldPlacedRoot)
-        worldPlacedRoot.addChild(chartStageRoot)
-        worldPlacedRoot.addChild(skylineRoot)
-        worldPlacedRoot.addChild(consoleRoot)
-        worldPlacedRoot.addChild(observatoryRoot)
-        skylineRoot.enabled = false
-        consoleRoot.enabled = false
-        observatoryRoot.enabled = false
+        worldPlacedRoot.addChild(chartOffsetRoot)
+        chartOffsetRoot.addChild(chartStageRoot)
+        worldPlacedRoot.addChild(shellRoot)
+        worldPlacedRoot.addChild(traderDeskRoot)
+        traderDeskRoot.enabled = false
 
-        // 4. Build Shared Open-Air 44-Candle 3D K-Line Core (ZERO 2D Chart Screen!)
+        chartStageRoot.components.get<TransformComponent>()?.position = CN2006_CHART_ANCHOR
+
+        // 4. Build shared 44-candle Red-Up / Green-Down 3D K-Line core
         buildShared3dChartCore(core)
         if (disposed) return
 
-        // Wide drag/tap collider so the hero K-line sculpture itself is also directly grabbable.
-        attachBoxInteraction(chartStageRoot, Vector3(0.60f, 0.48f, 0.16f))
+        // 5. Comfortable tap/drag collider on the low-hovering 3D candlestick sculpture
+        attachBoxInteraction(chartStageRoot, Vector3(0.76f, 0.44f, 0.20f))
 
-        // 5. Lazy-Load & Build ONLY the Active Boot Mode's 3D Luxury Base!
+        // 6. Build architectural hall + active mode furniture
         ensureModeBuilt(initialState.highTechMode)
         if (disposed) return
 
-        // 6. Initialize Sparse Living Museum Micro-Motes
-        particleEffects.initialize(worldPlacedRoot, chartStageRoot)
+        chartOffsetRoot.components.get<TransformComponent>()?.position = Vector3(0f, 0f, 0f)
 
-        // 7. Subscribe per-frame update for particles & throttled Keynote accent lighting
+        // 7. Subtle ambient motes + LED bounce pulse loop
+        particleEffects.initialize(worldPlacedRoot, chartStageRoot)
         updateSubscription?.cancel()
         updateSubscription = content.subscribe(SceneEvents.Update::class.java) { event ->
             if (!disposed) {
@@ -245,23 +212,15 @@ class TradingStageController(
         }
 
         initialized = true
+        applyLightingForMode(initialState.highTechMode)
         syncState(latestState)
-
-        // 8. Layer-2 Hardware WorldAnchor tracking + silent emulator fallback
-        anchorManager.startTrackingUpdates()
-        anchorManager.restoreAnchors(
-            vaultPose = latestState.vaultPose,
-            slots = latestState.vaultSlots,
-            vaultEntityProvider = { worldPlacedRoot },
-            slabEntityLookup = { null },
-        )
     }
 
     private suspend fun loadCoreModelsSequentially(): CoreModels {
         val iblTex = withContext(Dispatchers.IO) {
             runCatching {
                 TextureResource.load(
-                    path = AssetManifest.STUDIO_HDR_ENVMAP,
+                    path = AssetManifest.CN2006_BROKERAGE_HDR_ENVMAP,
                     loadType = LoadType.FROM_ASSETS,
                     option = ImageBasedLightingGenerationOption().apply {
                         desiredCubemapFaceSize = 128L
@@ -270,149 +229,124 @@ class TradingStageController(
                     },
                 )
             }.onFailure { err ->
-                Log.w(TAG, "Keynote HDR IBL load fallback: ${err.message}")
+                Log.w(TAG, "CN2006 HDR IBL load fallback: ${err.message}")
+                runCatching {
+                    TextureResource.load(
+                        path = AssetManifest.STUDIO_HDR_ENVMAP,
+                        loadType = LoadType.FROM_ASSETS,
+                        option = ImageBasedLightingGenerationOption().apply {
+                            desiredCubemapFaceSize = 128L
+                            sampleQuality = ImageBasedLightingSampleQuality.NORMAL
+                            textureEncoding = TextureEncoding.LINEAR
+                        },
+                    )
+                }.getOrNull()
             }.getOrNull()
         }
         yield()
 
         val candleEmerald = loadGlbOrFallback(AssetManifest.Models.V9_CANDLE_EMERALD) {
-            fallbackCandle(Color4(0.0f, 0.82f, 0.52f, 1f))
+            fallbackCandle(Color4(0.14f, 0.86f, 0.42f, 1f))
         }.also { prototypes += it }; yield()
 
         val candleRuby = loadGlbOrFallback(AssetManifest.Models.V9_CANDLE_RUBY) {
-            fallbackCandle(Color4(0.96f, 0.25f, 0.37f, 1f))
-        }.also { prototypes += it }; yield()
-
-        val candleLive = loadGlbOrFallback(AssetManifest.Models.V9_CANDLE_LIVE) {
-            fallbackCandle(Color4(0.10f, 0.96f, 0.68f, 1f))
+            fallbackCandle(Color4(0.98f, 0.24f, 0.22f, 1f))
         }.also { prototypes += it }; yield()
 
         val wickPlatinum = loadGlbOrFallback(AssetManifest.Models.V9_WICK_PLATINUM, ::fallbackWick)
             .also { prototypes += it }; yield()
 
         val maSegGold = loadGlbOrFallback(AssetManifest.Models.V9_MA_SEG_GOLD) {
-            fallbackMaSeg(Color4(0.96f, 0.69f, 0.25f, 1f))
+            fallbackMaSeg(Color4(1.0f, 0.78f, 0.26f, 1f))
         }.also { prototypes += it }; yield()
 
         val maSegIce = loadGlbOrFallback(AssetManifest.Models.V9_MA_SEG_ICE) {
-            fallbackMaSeg(Color4(0.84f, 0.92f, 1.0f, 1f))
+            fallbackMaSeg(Color4(0.94f, 0.90f, 0.80f, 1f))
         }.also { prototypes += it }; yield()
 
-        val volBarMetal = loadGlbOrFallback(AssetManifest.Models.V9_VOL_BAR_METAL, ::fallbackVolBar)
-            .also { prototypes += it }; yield()
-
         val gridHairline = loadGlbOrFallback(AssetManifest.Models.V9_GRID_HAIRLINE, ::fallbackGridHairline)
-            .also { prototypes += it }; yield()
-
-        val liveLaserCyan = loadGlbOrFallback(AssetManifest.Models.V9_LIVE_LASER_CYAN, ::fallbackCyanLaser)
             .also { prototypes += it }; yield()
 
         return CoreModels(
             iblTex = iblTex,
             candleEmerald = candleEmerald,
             candleRuby = candleRuby,
-            candleLive = candleLive,
             wickPlatinum = wickPlatinum,
             maSegGold = maSegGold,
             maSegIce = maSegIce,
-            volBarMetal = volBarMetal,
             gridHairline = gridHairline,
-            liveLaserCyan = liveLaserCyan,
         )
     }
 
     private suspend fun buildShared3dChartCore(core: CoreModels) {
-        chartStageRoot.components.get<TransformComponent>()?.position = Vector3(
-            TradingConstants.V9_CHART_CENTER_ANCHOR.x,
-            TradingConstants.V9_CHART_CENTER_ANCHOR.y,
-            TradingConstants.V9_CHART_CENTER_ANCHOR.z,
-        )
+        chartStageRoot.components.get<TransformComponent>()?.apply {
+            position = CN2006_CHART_ANCHOR
+            eulerAngles = EulerAngles(0f, 0f, 0f)
+            scaleVector = Vector3(1.0f, 1.0f, 1.0f)
+        }
 
-        // 1. 44 Open-Air Luminous OLED 3D Candlesticks + 44 Platinum Wicks + 44 Brushed-Gunmetal Volume Pillars
         candleRigs.clear()
         for (i in 0 until CANDLE_COUNT) {
             if (disposed) return
-            val isLive = i == CANDLE_COUNT - 1
-            val emerald = if (!isLive) {
-                cloneOrFallback(core.candleEmerald) { fallbackCandle(Color4(0.0f, 0.82f, 0.52f, 1f)) }.also {
-                    attachSplitIblRecursively(it, iblEntity, defaultScale = 0.36f)
-                    chartStageRoot.addChild(it)
-                }
-            } else {
-                null
+            val redUp = cloneOrFallback(core.candleRuby) { fallbackCandle(Color4(0.98f, 0.24f, 0.22f, 1f)) }.also {
+                attachSplitIblRecursively(it, iblEntity, defaultScale = 0.44f)
+                chartStageRoot.addChild(it)
             }
-            val ruby = if (!isLive) {
-                cloneOrFallback(core.candleRuby) { fallbackCandle(Color4(0.96f, 0.25f, 0.37f, 1f)) }.apply {
-                    enabled = false
-                }.also {
-                    attachSplitIblRecursively(it, iblEntity, defaultScale = 0.36f)
-                    chartStageRoot.addChild(it)
-                }
-            } else {
-                null
-            }
-            val live = if (isLive) {
-                cloneOrFallback(core.candleLive) { fallbackCandle(Color4(0.10f, 0.96f, 0.68f, 1f)) }.also {
-                    attachSplitIblRecursively(it, iblEntity, defaultScale = 0.42f)
-                    chartStageRoot.addChild(it)
-                }
-            } else {
-                null
+            val greenDown = cloneOrFallback(core.candleEmerald) { fallbackCandle(Color4(0.14f, 0.86f, 0.42f, 1f)) }.apply {
+                enabled = false
+            }.also {
+                attachSplitIblRecursively(it, iblEntity, defaultScale = 0.44f)
+                chartStageRoot.addChild(it)
             }
             val wick = cloneOrFallback(core.wickPlatinum, ::fallbackWick).also {
-                attachSplitIblRecursively(it, iblEntity, defaultScale = 0.88f)
+                attachSplitIblRecursively(it, iblEntity, defaultScale = 0.82f)
                 chartStageRoot.addChild(it)
             }
-            val volBar = cloneOrFallback(core.volBarMetal, ::fallbackVolBar).also {
-                attachSplitIblRecursively(it, iblEntity, defaultScale = 0.88f)
+            val volRed = cloneOrFallback(core.candleRuby) { fallbackCandle(Color4(0.95f, 0.25f, 0.22f, 1f)) }.also {
+                attachSplitIblRecursively(it, iblEntity, defaultScale = 0.36f)
                 chartStageRoot.addChild(it)
             }
-            candleRigs += CandleRig(i, emerald, ruby, live, wick, volBar)
+            val volGreen = cloneOrFallback(core.candleEmerald) { fallbackCandle(Color4(0.14f, 0.84f, 0.42f, 1f)) }.apply {
+                enabled = false
+            }.also {
+                attachSplitIblRecursively(it, iblEntity, defaultScale = 0.36f)
+                chartStageRoot.addChild(it)
+            }
+            candleRigs += CandleRig(i, redUp, greenDown, wick, volRed, volGreen)
             if (i % 11 == 10) yield()
         }
 
-        // 2. 43 Connected Liquid-Gold MA5 Spline Segments (+10mm in front of candles!)
         ma5SegEntities.clear()
         for (i in 0 until CANDLE_COUNT - 1) {
-            val seg = cloneOrFallback(core.maSegGold) { fallbackMaSeg(Color4(0.96f, 0.69f, 0.25f, 1f)) }.also {
-                attachSplitIblRecursively(it, iblEntity, defaultScale = 0.84f)
+            val seg = cloneOrFallback(core.maSegGold) { fallbackMaSeg(Color4(1.0f, 0.78f, 0.26f, 1f)) }.also {
+                attachSplitIblRecursively(it, iblEntity, defaultScale = 0.78f)
                 chartStageRoot.addChild(it)
             }
             ma5SegEntities += seg
         }
         yield()
 
-        // 3. 43 Connected Ice-White MA20 Spline Segments (+15mm in front, enabled in VOLUMETRIC_CONSOLE!)
         ma20SegEntities.clear()
         for (i in 0 until CANDLE_COUNT - 1) {
-            val seg = cloneOrFallback(core.maSegIce) { fallbackMaSeg(Color4(0.84f, 0.92f, 1.0f, 1f)) }.apply {
+            val seg = cloneOrFallback(core.maSegIce) { fallbackMaSeg(Color4(0.94f, 0.90f, 0.80f, 1f)) }.apply {
                 enabled = false
             }.also {
-                attachSplitIblRecursively(it, iblEntity, defaultScale = 0.82f)
+                attachSplitIblRecursively(it, iblEntity, defaultScale = 0.76f)
                 chartStageRoot.addChild(it)
             }
             ma20SegEntities += seg
         }
         yield()
 
-        // 4. 3 Whisper-Thin Brushed-Platinum Horizontal Reference Price Gridlines (20% / 50% / 80% height)
         gridHairlineEntities.clear()
         for (g in 0 until 3) {
             val line = cloneOrFallback(core.gridHairline, ::fallbackGridHairline).apply {
-                setName("v9_price_grid_$g")
+                setName("v12_price_grid_$g")
             }.also {
-                attachSplitIblRecursively(it, iblEntity, defaultScale = 0.72f)
+                attachSplitIblRecursively(it, iblEntity, defaultScale = 0.55f)
                 chartStageRoot.addChild(it)
             }
             gridHairlineEntities += line
-        }
-
-        // 5. Horizontal Glowing Electric Ice-Cyan Live-Price Laser Beam (HOLOGRAPHIC_OBSERVATORY)
-        liveLaserCyanEntity = cloneOrFallback(core.liveLaserCyan, ::fallbackCyanLaser).apply {
-            setName("v9_observatory_live_laser")
-            enabled = false
-        }.also {
-            chartStageRoot.addChild(it)
         }
     }
 
@@ -420,10 +354,39 @@ class TradingStageController(
         if (disposed || mode in builtModes) return
         modeLoadMutex.withLock {
             if (disposed || mode in builtModes) return
-            when (mode) {
-                HighTechMode.OBSIDIAN_SKYLINE -> buildObsidianSkylineMode()
-                HighTechMode.VOLUMETRIC_CONSOLE -> buildVolumetricConsoleMode()
-                HighTechMode.HOLOGRAPHIC_OBSERVATORY -> buildObservatoryMode()
+            if (!shellBuilt) {
+                val hallProto = loadGlbOrFallback(AssetManifest.Models.CN2006_BROKERAGE_HALL, ::fallbackBrokerageHall)
+                    .also { prototypes += it }
+                yield()
+                if (disposed) return
+                val hallVisual = cloneOrFallback(hallProto, ::fallbackBrokerageHall).apply {
+                    setName("v12_cn2006_brokerage_hall_visual")
+                }
+                attachSplitIblRecursively(hallVisual, iblEntity, defaultScale = 0.76f)
+                shellRoot.components.get<TransformComponent>()?.apply {
+                    position = Vector3(0f, 0f, 0f)
+                    eulerAngles = EulerAngles(0f, 0f, 0f)
+                    scaleVector = Vector3(1f, 1f, 1f)
+                }
+                shellRoot.addChild(hallVisual)
+                shellBuilt = true
+            }
+            if (mode == HighTechMode.TICKER_DESK && !deskBuilt) {
+                val deskProto = loadGlbOrFallback(AssetManifest.Models.CN2006_TRADER_DESK, ::fallbackTraderDesk)
+                    .also { prototypes += it }
+                yield()
+                if (disposed) return
+                val deskVisual = cloneOrFallback(deskProto, ::fallbackTraderDesk).apply {
+                    setName("v12_cn2006_trader_desk_visual")
+                }
+                attachSplitIblRecursively(deskVisual, iblEntity, defaultScale = 0.80f)
+                traderDeskRoot.components.get<TransformComponent>()?.apply {
+                    position = Vector3(0f, 0f, -1.04f)
+                    eulerAngles = EulerAngles(0f, 0f, 0f)
+                    scaleVector = Vector3(1f, 1f, 1f)
+                }
+                traderDeskRoot.addChild(deskVisual)
+                deskBuilt = true
             }
             if (!disposed) {
                 builtModes += mode
@@ -431,180 +394,17 @@ class TradingStageController(
         }
     }
 
-    // ---- MODE 1: OBSIDIAN_SKYLINE (Curved Brushed Gunmetal Titanium Bridge + 12 Obsidian Laser Towers) ----
-    private suspend fun buildObsidianSkylineMode() {
-        val arcProto = loadGlbOrFallback(AssetManifest.Models.SKYLINE_TITANIUM_ARC, ::fallbackArcBridge)
-            .also { prototypes += it }; yield()
-        val emeraldProto = loadGlbOrFallback(AssetManifest.Models.SKYLINE_PRISM_EMERALD) {
-            fallbackObsidianTower(Color4(0.0f, 0.85f, 0.52f, 1f))
-        }.also { prototypes += it }; yield()
-        val rubyProto = loadGlbOrFallback(AssetManifest.Models.SKYLINE_PRISM_RUBY) {
-            fallbackObsidianTower(Color4(0.96f, 0.25f, 0.37f, 1f))
-        }.also { prototypes += it }; yield()
-        val goldProto = loadGlbOrFallback(AssetManifest.Models.SKYLINE_PRISM_GOLD) {
-            fallbackObsidianTower(Color4(0.96f, 0.69f, 0.25f, 1f))
-        }.also { prototypes += it }; yield()
-        if (disposed) return
-
-        skylineRoot.components.get<TransformComponent>()?.position = Vector3(
-            TradingConstants.V9_SKYLINE_BRIDGE_ANCHOR.x,
-            TradingConstants.V9_SKYLINE_BRIDGE_ANCHOR.y,
-            TradingConstants.V9_SKYLINE_BRIDGE_ANCHOR.z,
-        )
-        attachBoxInteraction(skylineRoot, Vector3(0.90f, 0.045f, 0.16f))
-
-        val arcVisual = cloneOrFallback(arcProto, ::fallbackArcBridge).apply {
-            setName("skyline_titanium_arc_visual")
-        }
-        attachSplitIblRecursively(arcVisual, iblEntity, defaultScale = 0.90f)
-        skylineRoot.addChild(arcVisual)
-
-        // 12 Flanking Dark Smoked-Obsidian Skyscraper Monoliths:
-        // Left Wing (0..5): front row (0,1,2) & staggered rear row (3,4,5)
-        // Right Wing (6..11): front row (6,7,8) & staggered rear row (9,10,11)
-        val towerCoords = listOf(
-            // Left Wing Front (0, 1, 2)
-            Triple(-0.420f, 0.068f, false),
-            Triple(-0.370f, 0.056f, false),
-            Triple(-0.320f, 0.044f, false),
-            // Left Wing Back (3, 4, 5)
-            Triple(-0.402f, 0.016f, false),
-            Triple(-0.352f, 0.008f, false),
-            Triple(-0.302f, -0.002f, false),
-            // Right Wing Front (6, 7, 8) -> slot 6 is inner right (capped height so right price axis stays crystal clear!)
-            Triple(0.320f, 0.044f, true),
-            Triple(0.370f, 0.056f, false),
-            Triple(0.420f, 0.068f, false),
-            // Right Wing Back (9, 10, 11) -> slot 9 is inner right
-            Triple(0.302f, -0.002f, true),
-            Triple(0.352f, 0.008f, false),
-            Triple(0.402f, 0.016f, false),
-        )
-
-        skylineTowers.clear()
-        for (slot in towerCoords.indices) {
-            if (disposed) return
-            val (tx, tz, isInnerRight) = towerCoords[slot]
-            val uNorm = (tx / 0.46f).coerceIn(-1f, 1f)
-            val deckTopY = 0.010f + 0.004f * (1f - uNorm * uNorm)
-            val holder = Entity().apply {
-                setName("$SKYLINE_TOWER_PREFIX$slot")
-                components.get<TransformComponent>()?.apply {
-                    position = Vector3(tx, deckTopY, tz)
-                    // Subtle amphitheater toe-in toward viewer
-                    eulerAngles = EulerAngles(0f, if (tx < 0f) 10f else -10f, 0f)
-                }
-            }
-            attachBoxInteraction(holder, Vector3(0.036f, 0.16f, 0.036f))
-
-            val em = cloneOrFallback(emeraldProto) { fallbackObsidianTower(Color4(0.0f, 0.85f, 0.52f, 1f)) }
-            val rb = cloneOrFallback(rubyProto) { fallbackObsidianTower(Color4(0.96f, 0.25f, 0.37f, 1f)) }.apply { enabled = false }
-            val gd = cloneOrFallback(goldProto) { fallbackObsidianTower(Color4(0.96f, 0.69f, 0.25f, 1f)) }.apply { enabled = false }
-            attachSplitIblRecursively(em, iblEntity, defaultScale = 0.60f)
-            attachSplitIblRecursively(rb, iblEntity, defaultScale = 0.60f)
-            attachSplitIblRecursively(gd, iblEntity, defaultScale = 0.68f)
-            holder.addChild(em)
-            holder.addChild(rb)
-            holder.addChild(gd)
-            skylineRoot.addChild(holder)
-            skylineTowers += SkylineTowerRig(slot, holder, em, rb, gd, isInnerRight)
-            if (slot % 4 == 3) yield()
-        }
-    }
-
-    // ---- MODE 2: VOLUMETRIC_CONSOLE (Carbon-Black Wedge Console + 12 Glowing Blue-Sapphire Stepped Terraces) ----
-    private suspend fun buildVolumetricConsoleMode() {
-        val bodyProto = loadGlbOrFallback(AssetManifest.Models.CONSOLE_OBSIDIAN_BODY, ::fallbackConsoleBody)
-            .also { prototypes += it }; yield()
-        val stepProto = loadGlbOrFallback(AssetManifest.Models.CONSOLE_SAPPHIRE_STEP, ::fallbackSapphireStep)
-            .also { prototypes += it }; yield()
-        if (disposed) return
-
-        consoleRoot.components.get<TransformComponent>()?.position = Vector3(
-            TradingConstants.V9_CONSOLE_BODY_ANCHOR.x,
-            TradingConstants.V9_CONSOLE_BODY_ANCHOR.y,
-            TradingConstants.V9_CONSOLE_BODY_ANCHOR.z,
-        )
-        attachBoxInteraction(consoleRoot, Vector3(0.68f, 0.055f, 0.24f))
-
-        val bodyVisual = cloneOrFallback(bodyProto, ::fallbackConsoleBody).apply {
-            setName("console_obsidian_body_visual")
-        }
-        attachSplitIblRecursively(bodyVisual, iblEntity, defaultScale = 0.70f)
-        consoleRoot.addChild(bodyVisual)
-
-        // 12 Translucent Glowing Blue-Sapphire Stepped 3D Liquidity Terraces ascending behind the 44 3D candlesticks!
-        sapphireSteps.clear()
-        val stepCount = TradingConstants.V9_SAPPHIRE_STEP_COUNT
-        val stepWidth = 0.048f
-        val startX = -((stepCount - 1) * stepWidth) * 0.5f
-        for (i in 0 until stepCount) {
-            if (disposed) return
-            val step = cloneOrFallback(stepProto, ::fallbackSapphireStep).apply {
-                setName("console_sapphire_step_$i")
-                components.get<TransformComponent>()?.apply {
-                    // Seat directly out of the rear dark-sapphire optical well (`z = -0.095f` -> world `z = -1.135f`)
-                    position = Vector3(startX + i * stepWidth, 0.025f, -0.095f)
-                    scaleVector = Vector3(1.0f, 0.14f, 1.0f)
-                }
-            }
-            attachSplitIblRecursively(step, iblEntity, defaultScale = 0.72f)
-            consoleRoot.addChild(step)
-            sapphireSteps += step
-            if (i % 4 == 3) yield()
-        }
-    }
-
-    // ---- MODE 3: HOLOGRAPHIC_OBSERVATORY (Tilted Brushed-Silver Deck + Twin Vertical Ice-Cyan Projection Beams) ----
-    private suspend fun buildObservatoryMode() {
-        val deckProto = loadGlbOrFallback(AssetManifest.Models.OBSERVATORY_DECK_FRAME, ::fallbackObservatoryDeck)
-            .also { prototypes += it }; yield()
-        val beamProto = loadGlbOrFallback(AssetManifest.Models.OBSERVATORY_LIGHT_BEAM, ::fallbackLightBeam)
-            .also { prototypes += it }; yield()
-        if (disposed) return
-
-        observatoryRoot.components.get<TransformComponent>()?.apply {
-            position = Vector3(
-                TradingConstants.V9_OBSERVATORY_DECK_ANCHOR.x,
-                TradingConstants.V9_OBSERVATORY_DECK_ANCHOR.y,
-                TradingConstants.V9_OBSERVATORY_DECK_ANCHOR.z,
-            )
-            eulerAngles = EulerAngles(16f, 0f, 0f)
-        }
-        attachBoxInteraction(observatoryRoot, Vector3(0.58f, 0.025f, 0.28f))
-
-        val deckVisual = cloneOrFallback(deckProto, ::fallbackObservatoryDeck).apply {
-            setName("observatory_deck_frame_visual")
-        }
-        attachSplitIblRecursively(deckVisual, iblEntity, defaultScale = 0.80f)
-        observatoryRoot.addChild(deckVisual)
-
-        // Twin Vertical Ice-Cyan Optical Projection Beams mounted directly in worldPlacedRoot (pure vertical +Y!)
-        beamLeftEntity = cloneOrFallback(beamProto, ::fallbackLightBeam).apply {
-            setName("observatory_projection_beam_left")
-            enabled = false
-        }.also { worldPlacedRoot.addChild(it) }
-
-        beamRightEntity = cloneOrFallback(beamProto, ::fallbackLightBeam).apply {
-            setName("observatory_projection_beam_right")
-            enabled = false
-        }.also { worldPlacedRoot.addChild(it) }
-    }
-
     fun syncState(state: TradingUiState) {
         val prevActive = latestState.activeSlotIndex
         val prevMode = latestState.highTechMode
-        val previousAnchorUuid = latestState.vaultPose.anchorUuid
         latestState = state
         if (!initialized || disposed) return
 
-        // Auto-clear local 6DoF offset whenever ResetAllPoses restores default anchor
         if (state.vaultPose.pos == TradingConstants.VAULT_DESK_ANCHOR &&
             lastAppliedVaultPos != TradingConstants.VAULT_DESK_ANCHOR
         ) {
             sculptureOffset = Vec3(0f, 0f, 0f)
-            anchorManager.clearAnchor(worldPlacedRoot, previousAnchorUuid)
-            worldPlacedRoot.components.get<TransformComponent>()?.position = Vector3(0f, 0f, 0f)
+            chartOffsetRoot.components.get<TransformComponent>()?.position = Vector3(0f, 0f, 0f)
         }
         lastAppliedVaultPos = state.vaultPose.pos
 
@@ -620,121 +420,74 @@ class TradingStageController(
         val didSwitchTicker = state.activeSlotIndex != prevActive
         val didSwitchMode = mode != prevMode
 
-        // 1. Update Root Poses & Exclusive Mode Visibility
-        worldPlacedRoot.components.get<TransformComponent>()?.position =
+        chartOffsetRoot.components.get<TransformComponent>()?.position =
             Vector3(sculptureOffset.x, sculptureOffset.y, sculptureOffset.z)
 
         chartStageRoot.enabled = visible
-        skylineRoot.enabled = visible && mode == HighTechMode.OBSIDIAN_SKYLINE && HighTechMode.OBSIDIAN_SKYLINE in builtModes
-        consoleRoot.enabled = visible && mode == HighTechMode.VOLUMETRIC_CONSOLE && HighTechMode.VOLUMETRIC_CONSOLE in builtModes
-        observatoryRoot.enabled = visible && mode == HighTechMode.HOLOGRAPHIC_OBSERVATORY && HighTechMode.HOLOGRAPHIC_OBSERVATORY in builtModes
+        shellRoot.enabled = visible
+        traderDeskRoot.enabled = visible && mode == HighTechMode.TICKER_DESK && deskBuilt
 
-        val showBeams = visible && mode == HighTechMode.HOLOGRAPHIC_OBSERVATORY && HighTechMode.HOLOGRAPHIC_OBSERVATORY in builtModes
-        beamLeftEntity?.enabled = showBeams
-        beamRightEntity?.enabled = showBeams
-        liveLaserCyanEntity?.enabled = visible && mode == HighTechMode.HOLOGRAPHIC_OBSERVATORY
-
-        // 2. Sync Active Mode's Signature 3D Luxury Geometry
-        val activeSlot = state.activeSlot() ?: defaultPlaceholderSlab(state.activeSlotIndex)
-        val activeSeries = state.klineSeries[activeSlot.symbol]
-
-        when (mode) {
-            HighTechMode.OBSIDIAN_SKYLINE -> if (HighTechMode.OBSIDIAN_SKYLINE in builtModes) {
-                syncObsidianSkylineTowers(state)
-            }
-            HighTechMode.VOLUMETRIC_CONSOLE -> if (HighTechMode.VOLUMETRIC_CONSOLE in builtModes) {
-                syncConsoleSapphireTerraces(activeSeries)
-            }
-            HighTechMode.HOLOGRAPHIC_OBSERVATORY -> if (HighTechMode.HOLOGRAPHIC_OBSERVATORY in builtModes) {
-                syncObservatoryBeams(state.activeSlotIndex)
-            }
+        if (lastAppliedLightingMode != mode) {
+            applyLightingForMode(mode)
         }
 
-        // 3. Sync Shared Open-Air 44-Candle 3D K-Line Core + MA5 / MA20 + Volume Pillars + Gridlines + Live Cyan Laser
+        val activeSlot = state.activeSlot() ?: defaultPlaceholderSlab(state.activeSlotIndex)
+        val activeSeries = state.klineSeries[activeSlot.symbol]
         syncShared3dCandles(activeSlot, activeSeries, mode)
 
-        // 4. Choreographed Keynote Light Pulse & Micro-Spark on Ticker / Mode Switch
         if (didSwitchTicker || didSwitchMode) {
             triggerKeynoteLightPulse()
-            particleEffects.triggerSlabBurst(TradingConstants.V9_CHART_CENTER_ANCHOR, isAlert = false)
+            particleEffects.triggerSlabBurst(
+                Vec3(CN2006_CHART_ANCHOR.x, CN2006_CHART_ANCHOR.y, CN2006_CHART_ANCHOR.z),
+                isAlert = false,
+            )
         }
         if (state.alertPulseSeq > lastAlertPulseSeq) {
             lastAlertPulseSeq = state.alertPulseSeq
             triggerKeynoteLightPulse()
-            particleEffects.triggerSlabBurst(TradingConstants.V9_CHART_CENTER_ANCHOR, isAlert = true)
+            particleEffects.triggerSlabBurst(
+                Vec3(CN2006_CHART_ANCHOR.x, CN2006_CHART_ANCHOR.y, CN2006_CHART_ANCHOR.z),
+                isAlert = true,
+            )
         }
     }
 
-    private fun syncObsidianSkylineTowers(state: TradingUiState) {
-        val activeIdx = state.activeSlotIndex.coerceIn(0, TradingConstants.VAULT_SLOT_COUNT - 1)
-        for (rig in skylineTowers) {
-            val slab = state.vaultSlots.getOrNull(rig.slotIndex) ?: defaultPlaceholderSlab(rig.slotIndex)
-            val series = state.klineSeries[slab.symbol]
-            val isActive = rig.slotIndex == activeIdx
-            val isUp = slab.change24hPct >= 0.0
+    private fun applyLightingForMode(mode: HighTechMode) {
+        lastAppliedLightingMode = mode
+        val isNight = mode == HighTechMode.BIG_BOARD_GALLERY
+        val isDesk = mode == HighTechMode.TICKER_DESK
 
-            rig.gold.enabled = isActive
-            rig.emerald.enabled = !isActive && isUp
-            rig.ruby.enabled = !isActive && !isUp
-
-            // Architectural skyline amphitheater profile + live momentum/volatility modulation
-            val momentumFactor = (abs(slab.change24hPct).toFloat() / 3.5f).coerceIn(0f, 1f)
-            val barRangeBoost = series?.bars?.takeLast(12)?.let { recent ->
-                if (recent.size >= 4) {
-                    val hi = recent.maxOf { it.high }
-                    val lo = recent.minOf { it.low }
-                    val avg = recent.last().close.coerceAtLeast(1e-6)
-                    (((hi - lo) / avg).toFloat() * 14f).coerceIn(0f, 0.35f)
-                } else {
-                    0.12f
-                }
-            } ?: 0.12f
-
-            // Back row towers stand slightly taller behind front row; inner right towers stay <= 0.135m so Right Price Axis is 100% clear!
-            val isBackRow = (rig.slotIndex in 3..5) || (rig.slotIndex in 9..11)
-            val baseH = if (isBackRow) 0.128f else 0.092f
-            val maxH = if (rig.isInnerRight) 0.132f else if (isBackRow) 0.188f else 0.155f
-            val activeLift = if (isActive) 0.018f else 0f
-            val finalH = (baseH + momentumFactor * 0.036f + barRangeBoost * 0.032f + activeLift).coerceIn(0.078f, maxH)
-
-            val activePrism = if (isActive) rig.gold else if (isUp) rig.emerald else rig.ruby
-            activePrism.components.get<TransformComponent>()?.scaleVector =
-                Vector3(if (isActive) 1.08f else 1.0f, finalH, if (isActive) 1.08f else 1.0f)
+        iblTexture?.let { tex ->
+            iblEntity?.components?.set(
+                ImageBasedLightComponent(
+                    source = ImageBasedLightSource.Single(tex),
+                    intensityExponent = if (isNight) 2.15f else 3.92f,
+                ),
+            )
         }
-    }
-
-    private fun syncConsoleSapphireTerraces(series: KlineSeriesData?) {
-        val bins = series?.vpvrBins.orEmpty()
-        val count = sapphireSteps.size
-        for (i in 0 until count) {
-            val step = sapphireSteps[i]
-            // Descending architectural staircase from left to right modulated by real VPVR liquidity bins!
-            val u = i / (count - 1).coerceAtLeast(1).toFloat()
-            val stairBase = 0.44f * (1f - u * 0.78f)
-            val binMod = if (bins.isNotEmpty()) {
-                val b = bins[(i * bins.size) / count]
-                b.normalizedVolume.coerceIn(0.15f, 1.0f) * 0.10f
-            } else {
-                0.04f * sin(i * 0.9f)
-            }
-            val heightM = (stairBase + binMod).coerceIn(0.065f, 0.47f)
-            step.components.get<TransformComponent>()?.scaleVector = Vector3(1.0f, heightM, 1.0f)
-        }
-    }
-
-    private fun syncObservatoryBeams(activeSlotIndex: Int) {
-        val cellWorld = TradingSceneMath.computeV9DeckCellWorldPos(activeSlotIndex)
-        val targetBottomY = TradingConstants.V9_CHART_CENTER_ANCHOR.y - 0.125f
-        val beamH = (targetBottomY - cellWorld.y).coerceIn(0.12f, 0.36f)
-
-        beamLeftEntity?.components?.get<TransformComponent>()?.apply {
-            position = Vector3(cellWorld.x - 0.046f, cellWorld.y, cellWorld.z)
-            scaleVector = Vector3(1.0f, beamH, 1.0f)
-        }
-        beamRightEntity?.components?.get<TransformComponent>()?.apply {
-            position = Vector3(cellWorld.x + 0.046f, cellWorld.y, cellWorld.z)
-            scaleVector = Vector3(1.0f, beamH, 1.0f)
-        }
+        keyDirectionalLight?.components?.set(
+            DirectionalLightComponent(
+                color = if (isNight) Color4(0.82f, 0.86f, 0.94f, 1f) else Color4(0.98f, 0.97f, 0.94f, 1f),
+                intensity = if (isNight) 260f else 1850f,
+                castsShadowEnabled = false,
+            ),
+        )
+        val ceilIntensity = if (isNight) 180f else 1680f
+        ceilingFluorescentA?.components?.set(
+            PointLightComponent(
+                color = Color4(0.93f, 0.96f, 1.0f, 1f),
+                intensity = ceilIntensity,
+                attenuationRadius = 5.6f,
+            ),
+        )
+        ceilingFluorescentB?.components?.set(
+            PointLightComponent(
+                color = Color4(0.93f, 0.96f, 1.0f, 1f),
+                intensity = ceilIntensity,
+                attenuationRadius = 5.6f,
+            ),
+        )
+        deskTaskLight?.enabled = isDesk
     }
 
     private fun syncShared3dCandles(
@@ -756,43 +509,37 @@ class TradingStageController(
             if (b.volume > maxVol) maxVol = b.volume
         }
         val priceSpan = (maxHigh - minLow).coerceAtLeast(1e-6)
-        val bottomY = when (mode) {
-            HighTechMode.OBSIDIAN_SKYLINE -> -0.155f
-            HighTechMode.VOLUMETRIC_CONSOLE -> -0.165f
-            HighTechMode.HOLOGRAPHIC_OBSERVATORY -> -0.125f
-        }
-        val topY = when (mode) {
-            HighTechMode.OBSIDIAN_SKYLINE -> 0.165f
-            HighTechMode.VOLUMETRIC_CONSOLE -> 0.165f
-            HighTechMode.HOLOGRAPHIC_OBSERVATORY -> 0.185f
-        }
+
+        // Compact floating sculpture band positioned cleanly in lower-center foreground below the giant LED board
+        val bottomY = -0.095f
+        val topY = 0.118f
         val heightSpan = topY - bottomY
-        val showVolBars = mode != HighTechMode.VOLUMETRIC_CONSOLE
-        val showMa20 = mode == HighTechMode.VOLUMETRIC_CONSOLE
+        val halfSpanX = 0.265f
+        val showMa20 = mode == HighTechMode.TICKER_DESK
+
+        val volBaseY = -0.178f
+        val volMaxH = 0.058f
 
         val ma5Points = ArrayList<Vec3>(n)
         val ma20Points = ArrayList<Vec3>(n)
-        val origin = Vec3(0f, 0f, 0f)
-
-        // Volume pillar base Y in local chartStageRoot coordinates:
-        // - OBSIDIAN_SKYLINE: seated right on top of the curved titanium bridge (`1.374 - 1.670 = -0.296f`)!
-        // - HOLOGRAPHIC_OBSERVATORY: sleek floating volume row below the candles (`1.445 - 1.670 = -0.225f`)!
-        val volBaseY = if (mode == HighTechMode.OBSIDIAN_SKYLINE) -0.296f else -0.225f
-        val volMaxH = if (mode == HighTechMode.OBSIDIAN_SKYLINE) 0.105f else 0.072f
 
         for (i in 0 until CANDLE_COUNT) {
             val rig = candleRigs[i]
             if (i >= n) {
-                rig.emerald?.enabled = false
-                rig.ruby?.enabled = false
-                rig.live?.enabled = false
+                rig.redUp.enabled = false
+                rig.greenDown.enabled = false
                 rig.wick.enabled = false
-                rig.volBar.enabled = false
+                rig.volRed.enabled = false
+                rig.volGreen.enabled = false
                 continue
             }
             val bar = bars[i]
+            // STRICT Chinese Stock Market Convention: RED = UP (close >= open), GREEN = DOWN (close < open)
             val isBull = bar.close >= bar.open
-            val isLive = i == n - 1
+
+            val u = if (n <= 1) 0.5f else i.toFloat() / (n - 1).toFloat()
+            val barX = -halfSpanX + u * (halfSpanX * 2f)
+            val barZ = sin(u * PI).toFloat() * -0.018f
 
             val lowNorm = ((bar.low - minLow) / priceSpan).toFloat().coerceIn(0f, 1f)
             val highNorm = ((bar.high - minLow) / priceSpan).toFloat().coerceIn(lowNorm + 0.02f, 1f)
@@ -800,9 +547,8 @@ class TradingStageController(
             val bodyHighNorm = ((maxOf(bar.open, bar.close) - minLow) / priceSpan).toFloat().coerceIn(bodyLowNorm, 1f)
             val bodyMidNorm = (bodyLowNorm + bodyHighNorm) * 0.5f
             val wickMidNorm = (lowNorm + highNorm) * 0.5f
-            val volNorm = (bar.volume / maxVol).toFloat().coerceIn(0.12f, 1.0f)
+            val volNorm = (bar.volume / maxVol).toFloat().coerceIn(0.14f, 1.0f)
 
-            // Smooth MA5 & MA20 points
             var ma5Sum = 0.0
             val ma5Start = (i - 4).coerceAtLeast(0)
             for (k in ma5Start..i) ma5Sum += bars[k].close
@@ -814,78 +560,51 @@ class TradingStageController(
             val ma20Norm = (((ma20Sum / (i - ma20Start + 1)) - minLow) / priceSpan).toFloat().coerceIn(0.02f, 0.98f)
 
             rig.wick.enabled = true
-            rig.volBar.enabled = showVolBars
-            if (isLive) {
-                rig.live?.enabled = true
-                rig.emerald?.enabled = false
-                rig.ruby?.enabled = false
-            } else {
-                rig.live?.enabled = false
-                rig.emerald?.enabled = isBull
-                rig.ruby?.enabled = !isBull
-            }
-            val activeCandle = if (isLive) rig.live else if (isBull) rig.emerald else rig.ruby
+            rig.redUp.enabled = isBull
+            rig.greenDown.enabled = !isBull
+            rig.volRed.enabled = isBull
+            rig.volGreen.enabled = !isBull
 
-            val bodyPos = TradingSceneMath.computeV9BarPosition(i, n, bodyMidNorm, mode, origin)
-            val wickPos = TradingSceneMath.computeV9BarPosition(i, n, wickMidNorm, mode, origin)
-            val bodyH = ((bodyHighNorm - bodyLowNorm) * heightSpan).coerceIn(0.012f, 0.135f)
-            val wickH = ((highNorm - lowNorm) * heightSpan).coerceIn(bodyH + 0.012f, 0.21f)
+            val bodyY = bottomY + bodyMidNorm * heightSpan
+            val wickY = bottomY + wickMidNorm * heightSpan
+            val bodyH = ((bodyHighNorm - bodyLowNorm) * heightSpan).coerceIn(0.010f, 0.115f)
+            val wickH = ((highNorm - lowNorm) * heightSpan).coerceIn(bodyH + 0.010f, 0.18f)
 
-            activeCandle?.components?.get<TransformComponent>()?.apply {
-                position = Vector3(bodyPos.x, bodyPos.y, bodyPos.z)
+            val activeCandle = if (isBull) rig.redUp else rig.greenDown
+            activeCandle.components.get<TransformComponent>()?.apply {
+                position = Vector3(barX, bodyY, barZ)
                 eulerAngles = EulerAngles(0f, 0f, 0f)
-                scaleVector = Vector3(1.0f, bodyH, 1.0f)
+                scaleVector = Vector3(0.92f, bodyH, 0.92f)
             }
             rig.wick.components.get<TransformComponent>()?.apply {
-                position = Vector3(wickPos.x, wickPos.y, wickPos.z)
+                position = Vector3(barX, wickY, barZ)
                 eulerAngles = EulerAngles(0f, 0f, 0f)
                 scaleVector = Vector3(1.0f, wickH, 1.0f)
             }
 
-            if (showVolBars) {
-                val volH = 0.014f + volNorm * (volMaxH - 0.014f)
-                val uNorm = (bodyPos.x / 0.46f).coerceIn(-1f, 1f)
-                val deckCrownOffset = if (mode == HighTechMode.OBSIDIAN_SKYLINE) 0.004f * (1f - uNorm * uNorm) else 0f
-                rig.volBar.components.get<TransformComponent>()?.apply {
-                    position = Vector3(bodyPos.x, volBaseY + deckCrownOffset, bodyPos.z)
-                    eulerAngles = EulerAngles(0f, 0f, 0f)
-                    scaleVector = Vector3(1.0f, volH, 1.0f)
-                }
+            val volH = 0.010f + volNorm * (volMaxH - 0.010f)
+            val activeVol = if (isBull) rig.volRed else rig.volGreen
+            activeVol.components.get<TransformComponent>()?.apply {
+                position = Vector3(barX, volBaseY + volH * 0.5f, barZ)
+                eulerAngles = EulerAngles(0f, 0f, 0f)
+                scaleVector = Vector3(0.68f, volH, 0.68f)
             }
 
-            val ma5Base = TradingSceneMath.computeV9BarPosition(i, n, ma5Norm, mode, origin)
-            ma5Points += Vec3(ma5Base.x, ma5Base.y, ma5Base.z + 0.010f)
-
+            ma5Points += Vec3(barX, bottomY + ma5Norm * heightSpan, barZ + 0.010f)
             if (showMa20) {
-                val ma20Base = TradingSceneMath.computeV9BarPosition(i, n, ma20Norm, mode, origin)
-                ma20Points += Vec3(ma20Base.x, ma20Base.y, ma20Base.z + 0.015f)
+                ma20Points += Vec3(barX, bottomY + ma20Norm * heightSpan, barZ + 0.016f)
             }
         }
 
-        // Connect 43 Liquid-Gold MA5 Spline Segments
         syncSplineSegments(ma5SegEntities, ma5Points, enabled = true)
-        // Connect 43 Ice-White MA20 Spline Segments (VOLUMETRIC_CONSOLE only)
         syncSplineSegments(ma20SegEntities, ma20Points, enabled = showMa20)
 
-        // Position 3 Hairline Brushed-Platinum Horizontal Price Gridlines at 20% / 50% / 80% height
-        val gridWidthScale = if (mode == HighTechMode.OBSIDIAN_SKYLINE) 0.84f else 0.90f
         val gridFractions = floatArrayOf(0.20f, 0.50f, 0.80f)
         for (g in gridHairlineEntities.indices) {
             val gy = bottomY + gridFractions[g] * heightSpan
             gridHairlineEntities[g].components.get<TransformComponent>()?.apply {
-                position = Vector3(0f, gy, -0.014f)
-                scaleVector = Vector3(gridWidthScale, 1.0f, 1.0f)
-            }
-        }
-
-        // Position Horizontal Electric Ice-Cyan Live-Price Laser Beam at live close height (HOLOGRAPHIC_OBSERVATORY)
-        if (mode == HighTechMode.HOLOGRAPHIC_OBSERVATORY) {
-            val livePrice = if (activeSlot.price > 0.0) activeSlot.price else bars.last().close
-            val liveNorm = ((livePrice - minLow) / priceSpan).toFloat().coerceIn(0.02f, 0.98f)
-            val laserY = bottomY + liveNorm * heightSpan
-            liveLaserCyanEntity?.components?.get<TransformComponent>()?.apply {
-                position = Vector3(0.02f, laserY, 0.008f)
-                scaleVector = Vector3(0.94f, 1.0f, 1.0f)
+                position = Vector3(0f, gy, -0.022f)
+                scaleVector = Vector3(0.92f, 1.0f, 1.0f)
             }
         }
     }
@@ -936,14 +655,6 @@ class TradingStageController(
 
     fun handleTap(hitEntity: Entity): Boolean {
         if (!initialized || disposed) return false
-
-        val towerSlot = resolvePrefixedIndex(hitEntity, SKYLINE_TOWER_PREFIX)
-        if (towerSlot != null) {
-            dispatch(TradingAction.SelectSlot(towerSlot))
-            dispatch(TradingAction.PullOutSlab(towerSlot))
-            return true
-        }
-
         if (findNamedAncestor(hitEntity, HERO_SCULPTURE_NAME) != null) {
             dispatch(TradingAction.CycleActiveSlot(1))
             return true
@@ -958,59 +669,53 @@ class TradingStageController(
         deltaMetersZ: Float = 0f,
     ) {
         if (!initialized || disposed) return
-        val isBase = targetEntity != null && (
-            findNamedAncestor(targetEntity, SKYLINE_ROOT_NAME) != null ||
-                findNamedAncestor(targetEntity, CONSOLE_ROOT_NAME) != null ||
-                findNamedAncestor(targetEntity, OBSERVATORY_ROOT_NAME) != null ||
-                findNamedAncestor(targetEntity, HERO_SCULPTURE_NAME) != null
-            )
-        if (isBase) {
+        val isChart = targetEntity != null &&
+            findNamedAncestor(targetEntity, HERO_SCULPTURE_NAME) != null
+        if (isChart) {
             if (!isDraggingBase) {
                 isDraggingBase = true
                 handleDragStart()
             }
             sculptureOffset = Vec3(
-                x = (sculptureOffset.x + deltaMetersX).coerceIn(-1.6f, 1.6f),
-                y = (sculptureOffset.y + deltaMetersY).coerceIn(-0.6f, 1.2f),
-                z = (sculptureOffset.z + deltaMetersZ).coerceIn(-2.0f, 0.6f),
+                x = (sculptureOffset.x + deltaMetersX).coerceIn(-0.90f, 0.90f),
+                y = (sculptureOffset.y + deltaMetersY).coerceIn(-0.30f, 0.55f),
+                z = (sculptureOffset.z + deltaMetersZ).coerceIn(-0.75f, 0.45f),
             )
-            worldPlacedRoot.components.get<TransformComponent>()?.position =
+            chartOffsetRoot.components.get<TransformComponent>()?.position =
                 Vector3(sculptureOffset.x, sculptureOffset.y, sculptureOffset.z)
         }
     }
 
-    /** Detach the hardware world anchor as soon as a drag gesture begins. */
     fun handleDragStart() {
-        if (disposed) return
-        runCatching { worldPlacedRoot.components.remove(AnchorComponent::class.java) }
+        // Stationary brokerage hall stays rock-solid; only foreground 3D chart offset translates.
     }
 
     fun handleDragEnd() {
         if (!isDraggingBase) return
         isDraggingBase = false
-        val finalWorld = Vec3(
-            sculptureOffset.x,
-            sculptureOffset.y,
-            sculptureOffset.z,
-        )
-        dispatch(TradingAction.UpdateVaultPose(finalWorld, latestState.vaultPose.rot, latestState.vaultPose.anchorUuid))
-        anchorManager.persistVaultAnchor(
-            previousUuid = latestState.vaultPose.anchorUuid,
-            worldPos = finalWorld,
-            worldQuat = latestState.vaultPose.rot,
-            entityProvider = { worldPlacedRoot },
+        dispatch(
+            TradingAction.UpdateVaultPose(
+                Vec3(sculptureOffset.x, sculptureOffset.y, sculptureOffset.z),
+                latestState.vaultPose.rot,
+                latestState.vaultPose.anchorUuid,
+            ),
         )
     }
 
+    /** Parents foreground chart HUD panels (header & price axis) to the movable 3D chart offset root. */
     fun attachHudPanel(panel: Entity) {
+        chartOffsetRoot.addChild(panel)
+    }
+
+    /** Parents wall-mounted Big Board & stationary foreground control bar directly to the rock-solid room root. */
+    fun attachStaticWorldPanel(panel: Entity) {
         worldPlacedRoot.addChild(panel)
     }
 
     fun resetSculptureOffset() {
         sculptureOffset = Vec3(0f, 0f, 0f)
-        anchorManager.clearAnchor(worldPlacedRoot, latestState.vaultPose.anchorUuid)
         if (initialized && !disposed) {
-            worldPlacedRoot.components.get<TransformComponent>()?.position = Vector3(0f, 0f, 0f)
+            chartOffsetRoot.components.get<TransformComponent>()?.position = Vector3(0f, 0f, 0f)
         }
     }
 
@@ -1021,20 +726,17 @@ class TradingStageController(
         stageScope.cancel()
         updateSubscription?.cancel()
         updateSubscription = null
-        anchorManager.dispose()
         particleEffects.dispose()
         candleRigs.clear()
         ma5SegEntities.clear()
         ma20SegEntities.clear()
         gridHairlineEntities.clear()
-        skylineTowers.clear()
-        sapphireSteps.clear()
         builtModes.clear()
-        liveLaserCyanEntity = null
-        beamLeftEntity = null
-        beamRightEntity = null
-        coolGrazingLight = null
-        warmGoldLight = null
+        keyDirectionalLight = null
+        ceilingFluorescentA = null
+        ceilingFluorescentB = null
+        ledWallBounceLight = null
+        deskTaskLight = null
         prototypes.forEach { runCatching { it.destroy(recursively = true) } }
         prototypes.clear()
         lightsRoot?.let { runCatching { it.destroy(recursively = true) } }
@@ -1050,59 +752,87 @@ class TradingStageController(
         }
     }
 
-    private fun mountStudioLights(content: SpatialViewContent) {
-        val root = Entity().apply { setName("v9_keynote_studio_lights") }
+    private fun mountBrokerageLights(content: SpatialViewContent) {
+        val root = Entity().apply { setName("v12_cn2006_lights") }
 
-        // Oblique shadow-free Keynote directional key light sculpting brushed gunmetal titanium & chrome chamfers
         val keyLight = Entity().apply {
-            setName("v9_key_directional")
-            components.get<TransformComponent>()?.eulerAngles = EulerAngles(-38f, 34f, 0f)
+            setName("v12_cn2006_key_directional")
+            components.get<TransformComponent>()?.eulerAngles = EulerAngles(-44f, 20f, 0f)
             components.set(
                 DirectionalLightComponent(
-                    color = Color4(0.98f, 0.99f, 1.0f, 1.0f),
-                    intensity = 5800f,
+                    color = Color4(0.98f, 0.97f, 0.94f, 1.0f),
+                    intensity = 1850f,
                     castsShadowEnabled = false,
                 ),
             )
         }
         root.addChild(keyLight)
+        keyDirectionalLight = keyLight
 
-        // Cool-white architectural rim light grazing across the curved titanium bridge & obsidian prism chamfers
-        val coolLight = Entity().apply {
-            setName("v9_cool_grazing_light")
-            components.get<TransformComponent>()?.position = Vector3(-0.46f, 1.62f, -0.76f)
+        val ceilA = Entity().apply {
+            setName("v12_cn2006_fluorescent_a")
+            components.get<TransformComponent>()?.position = Vector3(-2.0f, 3.42f, -1.70f)
             components.set(
                 PointLightComponent(
-                    color = Color4(0.86f, 0.94f, 1.0f, 1.0f),
-                    intensity = 2200f,
-                    attenuationRadius = 2.6f,
+                    color = Color4(0.93f, 0.96f, 1.0f, 1f),
+                    intensity = 1680f,
+                    attenuationRadius = 5.6f,
                 ),
             )
         }
-        root.addChild(coolLight)
-        coolGrazingLight = coolLight
+        root.addChild(ceilA)
+        ceilingFluorescentA = ceilA
 
-        // Warm liquid-gold Keynote accent light catching the titanium arc & MA5 spline
-        val warmLight = Entity().apply {
-            setName("v9_warm_gold_accent_light")
-            components.get<TransformComponent>()?.position = Vector3(0.42f, 1.72f, -0.80f)
+        val ceilB = Entity().apply {
+            setName("v12_cn2006_fluorescent_b")
+            components.get<TransformComponent>()?.position = Vector3(2.0f, 3.42f, -1.70f)
             components.set(
                 PointLightComponent(
-                    color = Color4(1.0f, 0.84f, 0.56f, 1.0f),
-                    intensity = 1750f,
+                    color = Color4(0.93f, 0.96f, 1.0f, 1f),
+                    intensity = 1680f,
+                    attenuationRadius = 5.6f,
+                ),
+            )
+        }
+        root.addChild(ceilB)
+        ceilingFluorescentB = ceilB
+
+        // Red/green LED spill light cast forward from the elevated Big Board onto floor tiles & 3D candles
+        val ledBounce = Entity().apply {
+            setName("v12_cn2006_led_bounce")
+            components.get<TransformComponent>()?.position = Vector3(0.0f, 2.25f, -2.92f)
+            components.set(
+                PointLightComponent(
+                    color = Color4(1.0f, 0.36f, 0.28f, 1f),
+                    intensity = 460f,
+                    attenuationRadius = 4.4f,
+                ),
+            )
+        }
+        root.addChild(ledBounce)
+        ledWallBounceLight = ledBounce
+
+        // Soft warm task light over the front trader desk (Mode 2)
+        val deskLight = Entity().apply {
+            setName("v12_cn2006_desk_task_light")
+            components.get<TransformComponent>()?.position = Vector3(0.0f, 1.50f, -1.02f)
+            components.set(
+                PointLightComponent(
+                    color = Color4(1.0f, 0.92f, 0.78f, 1f),
+                    intensity = 720f,
                     attenuationRadius = 2.5f,
                 ),
             )
         }
-        root.addChild(warmLight)
-        warmGoldLight = warmLight
+        root.addChild(deskLight)
+        deskTaskLight = deskLight
 
         content.addEntity(root)
         lightsRoot = root
     }
 
     private fun triggerKeynoteLightPulse() {
-        accentPulseTimerSec = 0.95f
+        accentPulseTimerSec = 0.85f
     }
 
     private fun tickChoreographedLights(dt: Float) {
@@ -1114,60 +844,55 @@ class TradingStageController(
         if (lightUpdateCooldownSec < 0.16f) return
         lightUpdateCooldownSec = 0f
 
-        val breathLm = 1750f + sin(lightBreathTimeSec * 1.4f) * 260f
+        val isNight = latestState.highTechMode == HighTechMode.BIG_BOARD_GALLERY
+        val baseLm = (if (isNight) 580f else 420f) + sin(lightBreathTimeSec * 1.1f) * 45f
         val intensity = if (accentPulseTimerSec > 0f) {
-            val t = (accentPulseTimerSec / 0.95f).coerceIn(0f, 1f)
-            breathLm + (3400f - breathLm) * t * t
+            val t = (accentPulseTimerSec / 0.85f).coerceIn(0f, 1f)
+            baseLm + 420f * t * t
         } else {
-            breathLm
+            baseLm
         }
-        if (abs(intensity - lastAppliedLightLm) < 35f && accentPulseTimerSec <= 0f) return
-        lastAppliedLightLm = intensity
-        warmGoldLight?.components?.set(
+        if (abs(intensity - lastAppliedBounceLm) < 18f && accentPulseTimerSec <= 0f) return
+        lastAppliedBounceLm = intensity
+        val isUp = (latestState.activeSlot()?.change24hPct ?: 0.0) >= 0.0
+        ledWallBounceLight?.components?.set(
             PointLightComponent(
-                color = Color4(1.0f, 0.84f, 0.56f, 1.0f),
+                color = if (isUp) Color4(1.0f, 0.36f, 0.30f, 1f) else Color4(0.24f, 0.92f, 0.48f, 1f),
                 intensity = intensity,
-                attenuationRadius = 2.5f,
+                attenuationRadius = 3.8f,
             ),
         )
     }
 
-    private fun attachSplitIblRecursively(entity: Entity, ibl: Entity?, defaultScale: Float = 0.68f) {
+    private fun attachSplitIblRecursively(
+        entity: Entity,
+        ibl: Entity?,
+        defaultScale: Float = 0.76f,
+    ) {
         if (ibl == null) return
         runCatching {
             val n = entity.getName().lowercase()
-            val splitScale = when {
-                "obsidian" in n -> 0.24f
-                "chrome" in n -> 0.96f
-                "titanium" in n -> 0.90f
-                "oled_candle" in n -> 0.36f
-                "laser" in n -> 0.40f
-                "sapphire" in n || "glass" in n -> 0.70f
-                "gold" in n || "platinum" in n || "ice" in n -> 0.86f
+            val emitDip = when {
+                "fluorescent" in n || "crt_screen" in n || "kiosk_screen" in n || "red_led_trim" in n -> 0.22f
+                "led_backplate" in n || "led_inner" in n -> 0.16f
+                "header_sign" in n -> 0.60f
+                "wall_plaster" in n || "acoustic_ceiling" in n -> 0.60f
+                "wainscot" in n || "dado_rail" in n -> 0.54f
+                "ceramic_floor" in n -> 0.88f
+                "granite" in n || "counter_stone" in n || "service_counter" in n -> 0.78f
+                "aluminum" in n || "chrome" in n || "brass" in n -> 0.92f
+                "oled_candle" in n -> 0.44f
+                "oak_top" in n -> 0.76f
                 else -> defaultScale
             }
             if (entity.components.has<ModelComponent>()) {
                 entity.components.set(ImageBasedLightReceiverComponent(ibl))
-                entity.components.set(EnvironmentLightingSettingsComponent(splitScale))
+                entity.components.set(EnvironmentLightingSettingsComponent(emitDip))
             }
             entity.getChildren().forEach { child ->
                 attachSplitIblRecursively(child, ibl, defaultScale)
             }
         }
-    }
-
-    private fun resolvePrefixedIndex(entity: Entity, prefix: String): Int? {
-        var cur: Entity? = entity
-        var depth = 0
-        while (cur != null && depth <= 12) {
-            val name = cur.getName()
-            if (name.startsWith(prefix)) {
-                return name.removePrefix(prefix).toIntOrNull()
-            }
-            cur = cur.getParent()
-            depth++
-        }
-        return null
     }
 
     private fun findNamedAncestor(entity: Entity, targetName: String): Entity? {
@@ -1185,7 +910,7 @@ class TradingStageController(
         slotIndex = index,
         symbol = "SLOT-${index + 1}",
         displayName = "Asset ${index + 1}",
-        marketTag = if (index < 4) "CRYPTO" else if (index < 8) "US" else "HK",
+        marketTag = if (index < 2) "CRYPTO" else if (index < 13) "US" else if (index < 15) "HK" else "CN",
         price = 100.0,
         change24hPct = if (index % 2 == 0) 1.4 else -0.8,
         isPulledOut = index == 0,
@@ -1219,65 +944,23 @@ class TradingStageController(
         entity.components.set(HoverEffectComponent())
     }
 
-    // ---- Main-thread procedural fallbacks ----
-
-    private fun fallbackArcBridge(): Entity {
-        val mat = PhysicallyBasedMaterial.create(BlendingMode.OPAQUE).apply {
-            setBaseColor(Color4(0.56f, 0.62f, 0.70f, 1f))
-            setMetallic(0.94f)
-            setRoughness(0.16f)
-        }
-        return ModelEntity(MeshResource.createBox(Vector3(0.92f, 0.020f, 0.135f), 0.003f), mat)
-    }
-
-    private fun fallbackObsidianTower(glow: Color4): Entity {
-        val mat = PhysicallyBasedMaterial.create(BlendingMode.OPAQUE).apply {
-            setBaseColor(Color4(0.02f, 0.025f, 0.035f, 1f))
-            setEmissiveColor(glow)
+    private fun fallbackBrokerageHall(): Entity {
+        val floor = PhysicallyBasedMaterial.create(BlendingMode.OPAQUE).apply {
+            setBaseColor(Color4(0.68f, 0.66f, 0.62f, 1f))
             setRoughness(0.32f)
         }
-        return ModelEntity(MeshResource.createBox(Vector3(0.028f, 1.0f, 0.028f), 0.002f), mat).apply {
-            components.get<TransformComponent>()?.position = Vector3(0f, 0.5f, 0f)
+        return ModelEntity(MeshResource.createBox(Vector3(7.6f, 0.06f, 7.2f), 0.01f), floor).apply {
+            components.get<TransformComponent>()?.position = Vector3(0f, -0.03f, 0f)
         }
     }
 
-    private fun fallbackConsoleBody(): Entity {
-        val mat = PhysicallyBasedMaterial.create(BlendingMode.OPAQUE).apply {
-            setBaseColor(Color4(0.02f, 0.024f, 0.032f, 1f))
-            setMetallic(0.20f)
-            setRoughness(0.42f)
+    private fun fallbackTraderDesk(): Entity {
+        val oak = PhysicallyBasedMaterial.create(BlendingMode.OPAQUE).apply {
+            setBaseColor(Color4(0.62f, 0.48f, 0.30f, 1f))
+            setRoughness(0.46f)
         }
-        return ModelEntity(MeshResource.createBox(Vector3(0.68f, 0.048f, 0.24f), 0.004f), mat)
-    }
-
-    private fun fallbackSapphireStep(): Entity {
-        val mat = UnlitMaterial.create(BlendingMode.TRANSPARENT).apply {
-            setBaseColor(Color4(0.12f, 0.54f, 0.96f, 0.36f))
-            setOpacity(0.36f)
-            setDepthWrite(false)
-        }
-        return ModelEntity(MeshResource.createBox(Vector3(0.048f, 1.0f, 0.038f), 0.001f), mat).apply {
-            components.get<TransformComponent>()?.position = Vector3(0f, 0.5f, 0f)
-        }
-    }
-
-    private fun fallbackObservatoryDeck(): Entity {
-        val mat = PhysicallyBasedMaterial.create(BlendingMode.OPAQUE).apply {
-            setBaseColor(Color4(0.04f, 0.06f, 0.10f, 1f))
-            setMetallic(0.60f)
-            setRoughness(0.22f)
-        }
-        return ModelEntity(MeshResource.createBox(Vector3(0.58f, 0.016f, 0.28f), 0.003f), mat)
-    }
-
-    private fun fallbackLightBeam(): Entity {
-        val mat = UnlitMaterial.create(BlendingMode.TRANSPARENT).apply {
-            setBaseColor(Color4(0.22f, 0.74f, 0.97f, 0.90f))
-            setOpacity(0.90f)
-            setDepthWrite(false)
-        }
-        return ModelEntity(MeshResource.createBox(Vector3(0.0022f, 1.0f, 0.0022f), 0.0005f), mat).apply {
-            components.get<TransformComponent>()?.position = Vector3(0f, 0.5f, 0f)
+        return ModelEntity(MeshResource.createBox(Vector3(2.1f, 0.05f, 0.68f), 0.01f), oak).apply {
+            components.get<TransformComponent>()?.position = Vector3(0f, 0.72f, 0f)
         }
     }
 
@@ -1287,7 +970,7 @@ class TradingStageController(
             setEmissiveColor(color)
             setRoughness(0.14f)
         }
-        return ModelEntity(MeshResource.createBox(Vector3(0.0078f, 1.0f, 0.0078f), 0.001f), mat)
+        return ModelEntity(MeshResource.createBox(Vector3(0.0080f, 1.0f, 0.0080f), 0.001f), mat)
     }
 
     private fun fallbackWick(): Entity {
@@ -1303,47 +986,28 @@ class TradingStageController(
         val mat = PhysicallyBasedMaterial.create(BlendingMode.OPAQUE).apply {
             setBaseColor(color)
             setEmissiveColor(color)
-            setMetallic(0.72f)
+            setMetallic(0.70f)
             setRoughness(0.16f)
         }
         return ModelEntity(MeshResource.createBox(Vector3(1.0f, 0.0030f, 0.0030f), 0.0005f), mat)
     }
 
-    private fun fallbackVolBar(): Entity {
-        val mat = PhysicallyBasedMaterial.create(BlendingMode.OPAQUE).apply {
-            setBaseColor(Color4(0.24f, 0.28f, 0.34f, 1f))
-            setMetallic(0.90f)
-            setRoughness(0.20f)
-        }
-        return ModelEntity(MeshResource.createBox(Vector3(0.0064f, 1.0f, 0.0064f), 0.0008f), mat).apply {
-            components.get<TransformComponent>()?.position = Vector3(0f, 0.5f, 0f)
-        }
-    }
-
     private fun fallbackGridHairline(): Entity {
         val mat = UnlitMaterial.create(BlendingMode.TRANSPARENT).apply {
-            setBaseColor(Color4(0.68f, 0.76f, 0.86f, 0.36f))
-            setOpacity(0.36f)
+            setBaseColor(Color4(0.82f, 0.68f, 0.36f, 0.28f))
+            setOpacity(0.28f)
             setDepthWrite(false)
         }
         return ModelEntity(MeshResource.createBox(Vector3(0.64f, 0.0009f, 0.0009f), 0.0002f), mat)
     }
 
-    private fun fallbackCyanLaser(): Entity {
-        val mat = UnlitMaterial.create(BlendingMode.OPAQUE).apply {
-            setBaseColor(Color4(0.22f, 0.74f, 0.97f, 1f))
-        }
-        return ModelEntity(MeshResource.createBox(Vector3(0.62f, 0.0014f, 0.0014f), 0.0003f), mat)
-    }
-
     companion object {
-        private const val TAG = "V9LuxuryStageCtrl"
-        const val VAULT_CHASSIS_NAME = "v9_skyline_titanium_arc_root"
-        const val SKYLINE_ROOT_NAME = VAULT_CHASSIS_NAME
-        const val CONSOLE_ROOT_NAME = "v9_volumetric_console_root"
-        const val OBSERVATORY_ROOT_NAME = "v9_holographic_observatory_root"
-        const val HERO_SCULPTURE_NAME = "v9_open_air_3d_kline_root"
-        const val SKYLINE_TOWER_PREFIX = "v9_skyline_tower_"
+        private const val TAG = "V12Cn2006BrokerageCtrl"
+        const val HERO_SCULPTURE_NAME = "v12_open_air_3d_kline_root"
+        const val NYSE_PODIUM_ROOT_NAME = "v12_hall_root"
+        const val TICKER_DESK_ROOT_NAME = "v12_trader_desk_root"
+        const val TRADING_PIT_ROOT_NAME = "v12_night_focus_root"
+        val CN2006_CHART_ANCHOR = Vector3(0.0f, 1.12f, -1.38f)
         private const val CANDLE_COUNT = TradingConstants.V9_CANDLE_COUNT
 
         private var systemRefCount = 0

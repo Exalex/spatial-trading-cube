@@ -34,7 +34,7 @@ data class PersistedVaultSnapshot(
     val savedAtMs: Long = 0L,
     val artTheme: SpatialArtTheme = SpatialArtTheme.TITANIUM_VAULT,
     val sculptureMode: SculptureMode = SculptureMode.CANYON_RIVER,
-    val highTechMode: HighTechMode = HighTechMode.OBSIDIAN_SKYLINE,
+    val highTechMode: HighTechMode = HighTechMode.NYSE_1994_HALL,
 ) {
     companion object {
         const val SCHEMA_VERSION: Int = 1
@@ -188,8 +188,13 @@ class VaultPersistenceStore(
                 SculptureMode.entries.firstOrNull { it.name == name }
             } ?: SculptureMode.CANYON_RIVER
             val highTechMode = extractString(trimmed, "highTechMode")?.let { name ->
-                HighTechMode.entries.firstOrNull { it.name == name }
-            } ?: HighTechMode.OBSIDIAN_SKYLINE
+                when (name) {
+                    "OBSIDIAN_SKYLINE" -> HighTechMode.NYSE_1994_HALL
+                    "VOLUMETRIC_CONSOLE" -> HighTechMode.TICKER_DESK
+                    "HOLOGRAPHIC_OBSERVATORY" -> HighTechMode.BIG_BOARD_GALLERY
+                    else -> HighTechMode.entries.firstOrNull { it.name == name }
+                }
+            } ?: HighTechMode.NYSE_1994_HALL
             val activeSlotIndex = extractInt(trimmed, "activeSlotIndex") ?: 0
             val savedAtMs = extractLong(trimmed, "savedAtMs") ?: 0L
 

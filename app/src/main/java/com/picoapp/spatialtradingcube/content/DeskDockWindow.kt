@@ -196,8 +196,8 @@ fun DeskDockWindow() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         // 1. Header Bar: Brand + Live Status + Multi-Timeframe Selector (15m / 1H / 4H / 1D)
         Row(
@@ -332,7 +332,7 @@ fun DeskDockWindow() {
             )
 
             DockActionButton(
-                label = "沉浸交易大厅",
+                label = "营业部大屏大厅",
                 highlighted = state.immersiveHallActive,
                 accentBg = TradingColors.ActiveCtaSurface,
                 accentBorder = DockEmerald,
@@ -345,37 +345,41 @@ fun DeskDockWindow() {
             )
         }
 
-        // 3. Compact 2×6 Luxury Obsidian Watchlist Grid (12 Global Assets)
+        // 3. Compact 3×6 Luxury Obsidian Watchlist Grid (18 Global Assets: Crypto / US Megacaps / US & HK & CN Indices)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
-            verticalArrangement = Arrangement.spacedBy(7.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            val row1 = state.vaultSlots.take(6)
-            val row2 = state.vaultSlots.drop(6).take(6)
-            listOf(row1, row2).forEach { rowSlots ->
+            val rows = state.vaultSlots.chunked(6)
+            rows.forEach { rowSlots ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    rowSlots.forEach { slot ->
-                        val isSelected = slot.slotIndex == state.activeSlotIndex
-                        val is3dOpen = slot.symbol in openSymbols
-                        DeskWatchlistTile(
-                            slot = slot,
-                            isSelected = isSelected,
-                            is3dOpen = is3dOpen,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight(),
-                            onClick = {
-                                store.dispatch(TradingAction.SelectSlot(slot.slotIndex))
-                                openSingleVolumetric(slot.symbol)
-                            },
-                        )
+                    for (col in 0 until 6) {
+                        val slot = rowSlots.getOrNull(col)
+                        if (slot != null) {
+                            val isSelected = slot.slotIndex == state.activeSlotIndex
+                            val is3dOpen = slot.symbol in openSymbols
+                            DeskWatchlistTile(
+                                slot = slot,
+                                isSelected = isSelected,
+                                is3dOpen = is3dOpen,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                                onClick = {
+                                    store.dispatch(TradingAction.SelectSlot(slot.slotIndex))
+                                    openSingleVolumetric(slot.symbol)
+                                },
+                            )
+                        } else {
+                            Box(modifier = Modifier.weight(1f).fillMaxHeight())
+                        }
                     }
                 }
             }
@@ -388,7 +392,7 @@ fun DeskDockWindow() {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "已开 ${openSymbols.size}/${SpatialContainerIds.MAX_VOLUMETRIC_WINDOWS} 扇 3D 体积窗 · 捏底部系统条可拖至主屏上方/侧墙",
+                text = "已开 ${openSymbols.size}/${SpatialContainerIds.MAX_VOLUMETRIC_WINDOWS} 扇 3D 体积窗 · 18 标的实时全览 · 捏底部系统条可拖至高处置顶",
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = TradingColors.InkSecondary,
@@ -452,7 +456,8 @@ private fun DeskWatchlistTile(
     onClick: () -> Unit,
 ) {
     val isUp = slot.change24hPct >= 0.0
-    val signalColor = if (isUp) DockEmerald else DockRuby
+    // V12: Unified Chinese Stock Market Convention (Red = Up, Green = Down)
+    val signalColor = if (isUp) DockRuby else DockEmerald
     val shape = RoundedCornerShape(10.dp)
     val borderColor = when {
         isSelected -> DockGold
@@ -472,7 +477,7 @@ private fun DeskWatchlistTile(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .padding(horizontal = 5.dp, vertical = 3.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(

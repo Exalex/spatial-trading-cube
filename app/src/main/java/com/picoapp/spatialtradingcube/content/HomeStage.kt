@@ -40,18 +40,15 @@ import com.picoapp.spatialtradingcube.contract.LiveFeedSource
 import com.picoapp.spatialtradingcube.contract.SpatialContainerIds
 import com.picoapp.spatialtradingcube.contract.TradingAction
 import com.picoapp.spatialtradingcube.contract.VaultSlabState
-import com.picoapp.spatialtradingcube.core.TradingStore
 import com.picoapp.spatialtradingcube.core.TradingStoreRegistry
 import com.picoapp.spatialtradingcube.platform.LaunchDemoConfig
-import kotlinx.coroutines.launch
 import com.picoapp.spatialtradingcube.scene.TradingSceneMath
 import com.picoapp.spatialtradingcube.scene.TradingStageController
 import com.picoapp.spatialtradingcube.ui.TradingControlPanel
-import com.picoapp.spatialtradingcube.ui.V9ConsoleBezelTickerBar
-import com.picoapp.spatialtradingcube.ui.V9ObservatoryDeckMatrix
+import com.picoapp.spatialtradingcube.ui.V12Cn2006LedBigBoard
 import com.picoapp.spatialtradingcube.ui.V9RightPriceAxis
-import com.picoapp.spatialtradingcube.ui.V9SkylineTowerLabels
 import com.picoapp.spatialtradingcube.ui.V9TopLiveHeader
+import kotlinx.coroutines.launch
 
 private val NativeOrnamentPillStyle = AttachmentPanelStyle(
     backgroundMaterial = Material.Regular,
@@ -59,10 +56,6 @@ private val NativeOrnamentPillStyle = AttachmentPanelStyle(
     highlight = MaterialHighlight.Automatic,
 )
 
-/**
- * Pure zero-window AttachmentPanel style (`Material.None`, `MaterialHighlight.Hidden`) for
- * V9 frameless top header, right 4-level price scale, and dark-obsidian interactive 12-asset decks.
- */
 private val FramelessHudStyle = AttachmentPanelStyle(
     backgroundMaterial = Material.None,
     cornerRadius = 0.dp,
@@ -70,13 +63,13 @@ private val FramelessHudStyle = AttachmentPanelStyle(
 )
 
 /**
- * V9 Approved High-Tech Luxury 3-Mode Spatial Stage:
- * - Default Hero (`OBSIDIAN_SKYLINE`): Curved brushed gunmetal-titanium bridge + 12 dark obsidian
- *   skyscraper prisms with left/right clickable tower labels + center open-air 44-candle 3D K-line.
- * - Mode 2 (`VOLUMETRIC_CONSOLE`): Low-profile carbon-obsidian aluminum console + 35° clickable
- *   12-tile front bezel + rear stepped sapphire 3D orderbook terrace + dual MA5/MA20 3D curves.
- * - Mode 3 (`HOLOGRAPHIC_OBSERVATORY`): Tilted `+16°` 3×4 smoked-sapphire interactive deck + twin
- *   vertical electric-cyan projection beams + horizontal live cyan laser beam + open-air 3D K-line.
+ * V12 Photorealistic ~2006 Chinese Securities Brokerage Hall (Full Space, on-demand):
+ * - Far Layer (`z = -3.48m`): Wall-mounted 18-symbol pitch-black red/green LED Big Board fitted flush
+ *   inside the brushed-aluminum hall housing; every row is gaze-clickable to project its 3D K-line forward.
+ * - Mid Foreground Layer (`y = 1.15m, z = -1.26m`): Low-hovering 44-candle Red-Up/Green-Down 3D K-line
+ *   with compact black LED header & 4-level right price axis, leaving 100% of the Big Board unobstructed.
+ * - Near Hand Layer (`y = 0.87m, z = -0.84m`): Sleek native PICO OS 6 Material.Regular ornament control bar
+ *   (`营业部大厅 / 前排看盘座 / 夜间大屏 / 切标的 / 归位 / 多窗口`).
  */
 @Composable
 fun HomeStage() {
@@ -95,12 +88,9 @@ fun HomeStage() {
     val stageController = remember(store) { TradingStageController(store::dispatch) }
     val audioController = remember { SpatialAudioController() }
 
+    var ledBigBoardEntity by remember { mutableStateOf<Entity?>(null) }
     var headerEntity by remember { mutableStateOf<Entity?>(null) }
     var priceAxisEntity by remember { mutableStateOf<Entity?>(null) }
-    var skylineLeftEntity by remember { mutableStateOf<Entity?>(null) }
-    var skylineRightEntity by remember { mutableStateOf<Entity?>(null) }
-    var consoleBezelEntity by remember { mutableStateOf<Entity?>(null) }
-    var observatoryDeckEntity by remember { mutableStateOf<Entity?>(null) }
 
     LaunchedEffect(upperLimbManager) {
         runCatching {
@@ -108,7 +98,6 @@ fun HomeStage() {
         }
     }
 
-    // Deterministic V9 demo_mode (`skyline` | `console` | `observatory`), preserving persisted mode when empty
     LaunchedEffect(store) {
         HighTechMode.fromDemoKey(LaunchDemoConfig.initialDemoMode)?.let { mode ->
             store.dispatch(TradingAction.SetHighTechMode(mode))
@@ -122,7 +111,7 @@ fun HomeStage() {
         }
     }
 
-    val activeSlot = state.activeSlot() ?: fallbackSlot(0, "BTC-USDT", "比特币", "CRYPTO")
+    val activeSlot = state.activeSlot() ?: fallbackSlot(0, "000001.SH", "上证指数", "CN")
     val activeSeries = state.klineSeries[activeSlot.symbol]
     val liveFallbackPrice = if (activeSlot.price > 0.0) {
         activeSlot.price
@@ -136,8 +125,6 @@ fun HomeStage() {
         activeSlotIndex = activeSlot.slotIndex,
         liveFallbackPrice = liveFallbackPrice,
     )
-    val leftWingSlots = state.vaultSlots.take(6)
-    val rightWingSlots = state.vaultSlots.drop(6).take(6)
 
     SpatialView(
         modifier = Modifier
@@ -170,6 +157,15 @@ fun HomeStage() {
                 }
             },
         attachments = {
+            AttachmentPanel(id = PANEL_CN2006_LED_BIG_BOARD, style = FramelessHudStyle) {
+                Box(modifier = Modifier.background(Color.Transparent)) {
+                    V12Cn2006LedBigBoard(
+                        slots = state.vaultSlots,
+                        activeSlotIndex = activeSlot.slotIndex,
+                        onSelectSlot = { idx -> store.dispatch(TradingAction.SelectSlot(idx)) },
+                    )
+                }
+            }
             AttachmentPanel(id = PANEL_TRADING_CONTROL, style = NativeOrnamentPillStyle) {
                 Box(modifier = Modifier.background(Color.Transparent)) {
                     TradingControlPanel(
@@ -209,184 +205,70 @@ fun HomeStage() {
                     )
                 }
             }
-            AttachmentPanel(id = PANEL_V9_SKYLINE_LEFT, style = FramelessHudStyle) {
-                Box(modifier = Modifier.background(Color.Transparent)) {
-                    V9SkylineTowerLabels(
-                        slots = leftWingSlots,
-                        activeSlotIndex = activeSlot.slotIndex,
-                        onSelectSlot = { idx -> store.dispatch(TradingAction.SelectSlot(idx)) },
-                    )
-                }
-            }
-            AttachmentPanel(id = PANEL_V9_SKYLINE_RIGHT, style = FramelessHudStyle) {
-                Box(modifier = Modifier.background(Color.Transparent)) {
-                    V9SkylineTowerLabels(
-                        slots = rightWingSlots,
-                        activeSlotIndex = activeSlot.slotIndex,
-                        onSelectSlot = { idx -> store.dispatch(TradingAction.SelectSlot(idx)) },
-                    )
-                }
-            }
-            AttachmentPanel(id = PANEL_V9_CONSOLE_BEZEL, style = FramelessHudStyle) {
-                Box(modifier = Modifier.background(Color.Transparent)) {
-                    V9ConsoleBezelTickerBar(
-                        slots = state.vaultSlots,
-                        activeSlotIndex = activeSlot.slotIndex,
-                        onSelectSlot = { idx -> store.dispatch(TradingAction.SelectSlot(idx)) },
-                    )
-                }
-            }
-            AttachmentPanel(id = PANEL_V9_OBSERVATORY_DECK, style = FramelessHudStyle) {
-                Box(modifier = Modifier.background(Color.Transparent)) {
-                    V9ObservatoryDeckMatrix(
-                        slots = state.vaultSlots,
-                        klineSeries = state.klineSeries,
-                        activeSlotIndex = activeSlot.slotIndex,
-                        onSelectSlot = { idx -> store.dispatch(TradingAction.SelectSlot(idx)) },
-                    )
-                }
-            }
         },
         update = { _, _ ->
             stageController.syncState(state)
             audioController.syncState(state)
 
             val showHud = !state.privacyMask
-            val mode = state.highTechMode
-
-            headerEntity?.let { panel ->
-                panel.enabled = showHud
-                panel.components.get<TransformComponent>()?.apply {
-                    position = Vector3(
-                        stageLayout.headerPos.x,
-                        stageLayout.headerPos.y,
-                        stageLayout.headerPos.z,
-                    )
-                }
-            }
-            priceAxisEntity?.let { panel ->
-                panel.enabled = showHud
-                panel.components.get<TransformComponent>()?.apply {
-                    position = Vector3(
-                        stageLayout.priceAxisPos.x,
-                        stageLayout.priceAxisPos.y,
-                        stageLayout.priceAxisPos.z,
-                    )
-                }
-            }
-
-            // Strictly toggle mode-specific decks via ECS panelEntity.enabled (never collapse bounds to 0x0!)
-            val isSkyline = showHud && mode == HighTechMode.OBSIDIAN_SKYLINE
-            val isConsole = showHud && mode == HighTechMode.VOLUMETRIC_CONSOLE
-            val isObservatory = showHud && mode == HighTechMode.HOLOGRAPHIC_OBSERVATORY
-
-            skylineLeftEntity?.enabled = isSkyline
-            skylineRightEntity?.enabled = isSkyline
-            consoleBezelEntity?.enabled = isConsole
-            observatoryDeckEntity?.enabled = isObservatory
+            ledBigBoardEntity?.enabled = showHud
+            headerEntity?.enabled = showHud
+            priceAxisEntity?.enabled = showHud
         },
     ) { content, attachments ->
         val initialState = store.state.value
-        val initialMode = initialState.highTechMode
         val initialShow = !initialState.privacyMask
-        val initialLayout = TradingSceneMath.computeV9StageLayout(
-            series = initialState.klineSeries[activeSlot.symbol],
-            mode = initialMode,
-            activeSlotIndex = activeSlot.slotIndex,
-            liveFallbackPrice = liveFallbackPrice,
-        )
 
-        // 1. Initialize V9/V10 ECS Stage FIRST so `worldPlacedRoot` is mounted, then parent ALL HUD panels rigidly to it!
+        // 1. Initialize V12 CN2006 Brokerage Hall ECS Stage first
         stageController.initialize(content, initialState)
         audioController.initialize(content)
         audioController.startBgm()
 
-        // 2. Sleek Native Material.Regular Foreground Bar (moves rigidly with worldPlacedRoot!)
-        attachments.entity(PANEL_TRADING_CONTROL)?.let { panel ->
+        // 2. Giant Wall-Mounted Black LED Big Board flush inside the elevated 5.20m x 1.58m brushed-aluminum frame!
+        // 1920dp x 560dp at scale 2.593 -> ~4.98m x 1.45m, centered at y = 2.60m on front wall (z = -3.44m)
+        attachments.entity(PANEL_CN2006_LED_BIG_BOARD)?.let { panel ->
             panel.components.get<TransformComponent>()?.apply {
-                position = Vector3(0.0f, 1.176f, -1.00f)
-                eulerAngles = EulerAngles(-12f, 0f, 0f)
-                scaleVector = Vector3(0.74f, 0.74f, 0.74f)
+                position = Vector3(0.0f, 2.60f, -3.44f)
+                eulerAngles = EulerAngles(0f, 0f, 0f)
+                scaleVector = Vector3(2.593f, 2.593f, 1.0f)
             }
-            stageController.attachHudPanel(panel)
+            panel.enabled = initialShow
+            stageController.attachStaticWorldPanel(panel)
+            ledBigBoardEntity = panel
         }
 
-        // 3. Frameless Top Live Telemetry Header
+        // 3. Sleek Native Material.Regular Foreground Control Bar (low hand-height, never blocks K-line or LED wall)
+        attachments.entity(PANEL_TRADING_CONTROL)?.let { panel ->
+            panel.components.get<TransformComponent>()?.apply {
+                position = Vector3(0.0f, 0.86f, -0.88f)
+                eulerAngles = EulerAngles(-20f, 0f, 0f)
+                scaleVector = Vector3(0.56f, 0.56f, 0.56f)
+            }
+            stageController.attachStaticWorldPanel(panel)
+        }
+
+        // 4. Compact Black-LED Telemetry Header hovering right above the low 3D K-line cluster
         attachments.entity(PANEL_V9_HEADER)?.let { panel ->
             panel.components.get<TransformComponent>()?.apply {
-                position = Vector3(
-                    initialLayout.headerPos.x,
-                    initialLayout.headerPos.y,
-                    initialLayout.headerPos.z,
-                )
+                position = Vector3(0.0f, 1.31f, -1.36f)
                 eulerAngles = EulerAngles(0f, 0f, 0f)
-                scaleVector = Vector3(0.92f, 0.92f, 0.92f)
+                scaleVector = Vector3(0.60f, 0.60f, 0.60f)
             }
             panel.enabled = initialShow
             stageController.attachHudPanel(panel)
             headerEntity = panel
         }
 
-        // 4. Frameless Right-Edge 4-Level Price Axis + Dynamic Live Pill
+        // 5. Compact 4-Level Price Axis hugging right edge of the low 3D K-line cluster
         attachments.entity(PANEL_V9_PRICE_AXIS)?.let { panel ->
             panel.components.get<TransformComponent>()?.apply {
-                position = Vector3(
-                    initialLayout.priceAxisPos.x,
-                    initialLayout.priceAxisPos.y,
-                    initialLayout.priceAxisPos.z,
-                )
+                position = Vector3(0.335f, 1.125f, -1.36f)
                 eulerAngles = EulerAngles(0f, -6f, 0f)
-                scaleVector = Vector3(0.96f, 0.96f, 0.96f)
+                scaleVector = Vector3(0.64f, 0.64f, 0.64f)
             }
             panel.enabled = initialShow
             stageController.attachHudPanel(panel)
             priceAxisEntity = panel
-        }
-
-        // 5. Mode 1 (OBSIDIAN_SKYLINE) Left & Right 6-Tower Interactive Label Strips
-        attachments.entity(PANEL_V9_SKYLINE_LEFT)?.let { panel ->
-            panel.components.get<TransformComponent>()?.apply {
-                position = Vector3(-0.375f, 1.298f, -0.935f)
-                eulerAngles = EulerAngles(-14f, 10f, 0f)
-                scaleVector = Vector3(0.84f, 0.84f, 0.84f)
-            }
-            panel.enabled = initialShow && initialMode == HighTechMode.OBSIDIAN_SKYLINE
-            stageController.attachHudPanel(panel)
-            skylineLeftEntity = panel
-        }
-        attachments.entity(PANEL_V9_SKYLINE_RIGHT)?.let { panel ->
-            panel.components.get<TransformComponent>()?.apply {
-                position = Vector3(0.375f, 1.298f, -0.935f)
-                eulerAngles = EulerAngles(-14f, -10f, 0f)
-                scaleVector = Vector3(0.84f, 0.84f, 0.84f)
-            }
-            panel.enabled = initialShow && initialMode == HighTechMode.OBSIDIAN_SKYLINE
-            stageController.attachHudPanel(panel)
-            skylineRightEntity = panel
-        }
-
-        // 6. Mode 2 (VOLUMETRIC_CONSOLE) 35° Angled Front Bezel 12-Tile Ticker Strip
-        attachments.entity(PANEL_V9_CONSOLE_BEZEL)?.let { panel ->
-            panel.components.get<TransformComponent>()?.apply {
-                position = Vector3(0.0f, 1.314f, -0.918f)
-                eulerAngles = EulerAngles(-35f, 0f, 0f)
-                scaleVector = Vector3(0.92f, 0.92f, 0.92f)
-            }
-            panel.enabled = initialShow && initialMode == HighTechMode.VOLUMETRIC_CONSOLE
-            stageController.attachHudPanel(panel)
-            consoleBezelEntity = panel
-        }
-
-        // 7. Mode 3 (HOLOGRAPHIC_OBSERVATORY) Tilted +16° 3×4 Smoked-Sapphire Crystal Deck Matrix
-        attachments.entity(PANEL_V9_OBSERVATORY_DECK)?.let { panel ->
-            panel.components.get<TransformComponent>()?.apply {
-                position = Vector3(0.0f, 1.324f, -1.016f)
-                eulerAngles = EulerAngles(-74f, 0f, 0f)
-                scaleVector = Vector3(0.90f, 0.90f, 0.90f)
-            }
-            panel.enabled = initialShow && initialMode == HighTechMode.HOLOGRAPHIC_OBSERVATORY
-            stageController.attachHudPanel(panel)
-            observatoryDeckEntity = panel
         }
     }
 }
@@ -407,10 +289,7 @@ private fun fallbackSlot(
     isPulledOut = true,
 )
 
+private const val PANEL_CN2006_LED_BIG_BOARD = "holodesk_v12_cn2006_led_big_board"
 private const val PANEL_TRADING_CONTROL = "holodesk_v9_control_bar"
 private const val PANEL_V9_HEADER = "holodesk_v9_top_live_header"
 private const val PANEL_V9_PRICE_AXIS = "holodesk_v9_right_price_axis"
-private const val PANEL_V9_SKYLINE_LEFT = "holodesk_v9_skyline_left_labels"
-private const val PANEL_V9_SKYLINE_RIGHT = "holodesk_v9_skyline_right_labels"
-private const val PANEL_V9_CONSOLE_BEZEL = "holodesk_v9_console_bezel_strip"
-private const val PANEL_V9_OBSERVATORY_DECK = "holodesk_v9_observatory_deck_matrix"

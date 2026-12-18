@@ -134,7 +134,7 @@ fun VolumetricTickerWindow(bundle: Bundle) {
                         layout = axisLayout,
                         marketTag = slot.marketTag,
                         isUp = slot.change24hPct >= 0.0,
-                        mode = HighTechMode.HOLOGRAPHIC_OBSERVATORY,
+                        mode = HighTechMode.BIG_BOARD_GALLERY,
                     )
                 }
             }

@@ -27,16 +27,16 @@ import com.picoapp.spatialtradingcube.contract.TradingAction
 import com.picoapp.spatialtradingcube.contract.TradingUiState
 
 /**
- * V9 Sleek 5-Pill Native PICO OS 6 `Material.Regular` Foreground Bar
- * (`616.dp × 100.dp`, `cornerRadius = 38.dp`).
+ * V12 Sleek Native PICO OS 6 `Material.Regular` Foreground Control Bar
+ * (`780.dp × 100.dp`, `cornerRadius = 38.dp`).
  *
  * Single crisp `eye_hand` row (`64.dp` button height, `10.dp` spacing, `spatialHoverEffect()`):
- * - `[天际线]` (`SetHighTechMode(OBSIDIAN_SKYLINE)`)
- * - `[全息台]` (`SetHighTechMode(VOLUMETRIC_CONSOLE)`)
- * - `[观测台]` (`SetHighTechMode(HOLOGRAPHIC_OBSERVATORY)`)
+ * - `[营业部大厅]` (`SetHighTechMode(NYSE_1994_HALL)`)
+ * - `[前排看盘座]` (`SetHighTechMode(TICKER_DESK)`)
+ * - `[夜间大屏]` (`SetHighTechMode(BIG_BOARD_GALLERY)`)
  * - `[切标的]` (`CycleActiveSlot(1)`)
  * - `[归位]` (`ResetAllPoses`)
- * Plus clean single-line live provenance & mandatory compliance caption underneath.
+ * - `[多窗口]` (Exit to Shared Space DeskDock)
  */
 @Composable
 fun TradingControlPanel(
@@ -49,14 +49,14 @@ fun TradingControlPanel(
         state.klineSeries.values.any { it.liveSource != LiveFeedSource.SIMULATED }
 
     val captionText = if (hasLiveFeed) {
-        "LIVE 腾讯财经 · Gate 真实 60 根 K 线 · 12 标的实时全览 · 纯行情可视化非投资建议"
+        "LIVE 腾讯财经 · Gate.io 18 标的实时点阵大屏 · 红涨绿跌 · 纯行情可视化非投资建议"
     } else {
-        "SIM 仿真 60 根 K 线 · 12 标的实时全览 · 纯行情可视化非投资建议"
+        "SIM 仿真 60 根 K 线 · 18 标的实时点阵大屏 · 红涨绿跌 · 纯行情可视化非投资建议"
     }
 
     Box(
         modifier = modifier
-            .width(if (onExitToSharedSpace != null) 700.dp else 616.dp)
+            .width(if (onExitToSharedSpace != null) 780.dp else 640.dp)
             .height(100.dp)
             .background(Color.Transparent)
             .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -74,41 +74,41 @@ fun TradingControlPanel(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 VaultOrnamentPill(
-                    label = "天际线",
-                    active = state.highTechMode == HighTechMode.OBSIDIAN_SKYLINE,
+                    label = "营业部大厅",
+                    active = state.highTechMode == HighTechMode.NYSE_1994_HALL,
                     accentSurface = TradingColors.ActiveCtaSurface,
                     height = 64.dp,
                     fontSize = 15.5.sp,
-                    horizontalPadding = 10.dp,
-                    modifier = Modifier.weight(1.05f),
+                    horizontalPadding = 9.dp,
+                    modifier = Modifier.weight(1.08f),
                     onClick = {
-                        onAction(TradingAction.SetHighTechMode(HighTechMode.OBSIDIAN_SKYLINE))
+                        onAction(TradingAction.SetHighTechMode(HighTechMode.NYSE_1994_HALL))
                     },
                 )
 
                 VaultOrnamentPill(
-                    label = "全息台",
-                    active = state.highTechMode == HighTechMode.VOLUMETRIC_CONSOLE,
+                    label = "前排看盘座",
+                    active = state.highTechMode == HighTechMode.TICKER_DESK,
                     accentSurface = TradingColors.ActiveCtaSurface,
                     height = 64.dp,
                     fontSize = 15.5.sp,
-                    horizontalPadding = 10.dp,
-                    modifier = Modifier.weight(1.05f),
+                    horizontalPadding = 9.dp,
+                    modifier = Modifier.weight(1.08f),
                     onClick = {
-                        onAction(TradingAction.SetHighTechMode(HighTechMode.VOLUMETRIC_CONSOLE))
+                        onAction(TradingAction.SetHighTechMode(HighTechMode.TICKER_DESK))
                     },
                 )
 
                 VaultOrnamentPill(
-                    label = "观测台",
-                    active = state.highTechMode == HighTechMode.HOLOGRAPHIC_OBSERVATORY,
+                    label = "夜间大屏",
+                    active = state.highTechMode == HighTechMode.BIG_BOARD_GALLERY,
                     accentSurface = TradingColors.ActiveCtaSurface,
                     height = 64.dp,
                     fontSize = 15.5.sp,
-                    horizontalPadding = 10.dp,
-                    modifier = Modifier.weight(1.05f),
+                    horizontalPadding = 9.dp,
+                    modifier = Modifier.weight(0.98f),
                     onClick = {
-                        onAction(TradingAction.SetHighTechMode(HighTechMode.HOLOGRAPHIC_OBSERVATORY))
+                        onAction(TradingAction.SetHighTechMode(HighTechMode.BIG_BOARD_GALLERY))
                     },
                 )
 

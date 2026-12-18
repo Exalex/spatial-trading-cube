@@ -151,7 +151,7 @@ class TradingStore(
         val restoredMode = persisted?.presentationMode ?: VaultPresentationMode.DESK_SCULPTURE
         val restoredTheme = persisted?.artTheme ?: SpatialArtTheme.TITANIUM_VAULT
         val restoredSculptureMode = persisted?.sculptureMode ?: SculptureMode.CANYON_RIVER
-        val restoredHighTechMode = persisted?.highTechMode ?: HighTechMode.OBSIDIAN_SKYLINE
+        val restoredHighTechMode = persisted?.highTechMode ?: HighTechMode.NYSE_1994_HALL
         val restoredActiveSlot = (persisted?.activeSlotIndex ?: 0).coerceIn(0, (initialSlots.size - 1).coerceAtLeast(0))
         val restoredVaultPose = persisted?.vaultPose ?: VaultWorldPose(pos = defaultAnchorForMode(restoredMode))
 
@@ -1008,6 +1008,8 @@ class TradingStore(
         slots.forEach { if (it.liveSource != LiveFeedSource.SIMULATED) sources.add(it.liveSource) }
         klines.values.forEach { if (it.liveSource != LiveFeedSource.SIMULATED) sources.add(it.liveSource) }
 
+        val hasSina = LiveFeedSource.LIVE_SINA in sources
+        val hasEastMoney = LiveFeedSource.LIVE_EASTMONEY in sources
         val hasTencent = LiveFeedSource.LIVE_TENCENT in sources
         val cryptoName = when {
             LiveFeedSource.LIVE_OKX in sources -> "OKX"
@@ -1015,10 +1017,16 @@ class TradingStore(
             LiveFeedSource.LIVE_BINANCE in sources -> "Binance"
             else -> null
         }
+        val eqSummary = when {
+            hasTencent -> "腾讯财经"
+            hasSina -> "新浪财经"
+            hasEastMoney -> "东方财富"
+            else -> null
+        }
 
         return when {
-            hasTencent && cryptoName != null -> "● LIVE 腾讯财经 · $cryptoName 真实 60 根 K 线"
-            hasTencent -> "● LIVE 腾讯财经 真实 60 根 K 线"
+            eqSummary != null && cryptoName != null -> "● LIVE $eqSummary · $cryptoName 真实 60 根 K 线"
+            eqSummary != null -> "● LIVE $eqSummary 真实 60 根 K 线"
             cryptoName != null -> "● LIVE $cryptoName 真实 60 根 K 线"
             else -> "离线仿真 · 60 根 K 线"
         }
@@ -1611,7 +1619,7 @@ class TradingStore(
     companion object {
         const val DEFAULT_LIVE_POLL_INTERVAL_MS: Long = 5_000L
 
-        /** 3 flagship live K-line monoliths for FLOATING_WINDOWS panoramic arc: Left=NVDA(4), Center=BTC-USDT(0), Right=00700.HK(8) */
-        val DEFAULT_FEATURED_WINDOW_SLOTS: List<Int> = listOf(4, 0, 8)
+        /** 3 flagship live K-line monoliths for FLOATING_WINDOWS panoramic arc: Left=NVDA(2), Center=BTC-USDT(0), Right=SPX(10) */
+        val DEFAULT_FEATURED_WINDOW_SLOTS: List<Int> = listOf(2, 0, 10)
     }
 }

@@ -60,7 +60,10 @@ fun GazeQuotePanel(
     val deltaBg = if (isUp) TradingColors.DeepEmeraldBg else TradingColors.DeepCrimsonBg
 
     val sourceColor = when (activeSlot.liveSource) {
-        LiveFeedSource.LIVE_TENCENT -> TradingColors.DeepSapphire
+        LiveFeedSource.LIVE_TENCENT,
+        LiveFeedSource.LIVE_EASTMONEY,
+        LiveFeedSource.LIVE_SINA,
+        -> TradingColors.DeepSapphire
         LiveFeedSource.LIVE_OKX,
         LiveFeedSource.LIVE_GATE,
         LiveFeedSource.LIVE_BINANCE,
@@ -68,7 +71,10 @@ fun GazeQuotePanel(
         LiveFeedSource.SIMULATED -> TradingColors.DeepAmber
     }
     val sourceBg = when (activeSlot.liveSource) {
-        LiveFeedSource.LIVE_TENCENT -> TradingColors.DeepSapphireBg
+        LiveFeedSource.LIVE_TENCENT,
+        LiveFeedSource.LIVE_EASTMONEY,
+        LiveFeedSource.LIVE_SINA,
+        -> TradingColors.DeepSapphireBg
         LiveFeedSource.LIVE_OKX,
         LiveFeedSource.LIVE_GATE,
         LiveFeedSource.LIVE_BINANCE,

@@ -424,21 +424,21 @@ object TradingSceneMath {
         val denom = (totalBars - 1).coerceAtLeast(1).toFloat()
         val u = (barIndex / denom) * 2f - 1f // -1.0 .. +1.0
         val halfW = when (mode) {
-            HighTechMode.OBSIDIAN_SKYLINE -> TradingConstants.V9_CHART_HALF_WIDTH_M
-            HighTechMode.VOLUMETRIC_CONSOLE -> 0.265f
-            HighTechMode.HOLOGRAPHIC_OBSERVATORY -> 0.265f
+            HighTechMode.NYSE_1994_HALL -> TradingConstants.V9_CHART_HALF_WIDTH_M
+            HighTechMode.TICKER_DESK -> 0.265f
+            HighTechMode.BIG_BOARD_GALLERY -> 0.265f
         }
         val bottomY = when (mode) {
-            HighTechMode.OBSIDIAN_SKYLINE -> -0.155f
-            HighTechMode.VOLUMETRIC_CONSOLE -> -0.165f
-            HighTechMode.HOLOGRAPHIC_OBSERVATORY -> -0.125f
+            HighTechMode.NYSE_1994_HALL -> -0.155f
+            HighTechMode.TICKER_DESK -> -0.165f
+            HighTechMode.BIG_BOARD_GALLERY -> -0.125f
         }
         val topY = when (mode) {
-            HighTechMode.OBSIDIAN_SKYLINE -> 0.165f
-            HighTechMode.VOLUMETRIC_CONSOLE -> 0.165f
-            HighTechMode.HOLOGRAPHIC_OBSERVATORY -> 0.185f
+            HighTechMode.NYSE_1994_HALL -> 0.165f
+            HighTechMode.TICKER_DESK -> 0.165f
+            HighTechMode.BIG_BOARD_GALLERY -> 0.185f
         }
-        val curveZ = if (mode == HighTechMode.OBSIDIAN_SKYLINE) 0.022f else 0.0f
+        val curveZ = if (mode == HighTechMode.NYSE_1994_HALL) 0.022f else 0.0f
         val x = rootPos.x + u * halfW
         val y = rootPos.y + bottomY + normalizedPriceY.coerceIn(0f, 1f) * (topY - bottomY)
         val z = rootPos.z + curveZ * (u * u)
@@ -495,15 +495,15 @@ object TradingSceneMath {
         val liveNormY = ((livePrice - lowPrice) / span).toFloat().coerceIn(0.02f, 0.98f)
 
         val headerPos = when (mode) {
-            HighTechMode.OBSIDIAN_SKYLINE -> Vec3(chartCenter.x, chartCenter.y + 0.245f, chartCenter.z + 0.01f)
-            HighTechMode.VOLUMETRIC_CONSOLE -> Vec3(chartCenter.x + 0.08f, chartCenter.y + 0.245f, chartCenter.z + 0.01f)
-            HighTechMode.HOLOGRAPHIC_OBSERVATORY -> Vec3(chartCenter.x - 0.03f, chartCenter.y + 0.250f, chartCenter.z + 0.01f)
+            HighTechMode.NYSE_1994_HALL -> Vec3(chartCenter.x, chartCenter.y + 0.245f, chartCenter.z + 0.01f)
+            HighTechMode.TICKER_DESK -> Vec3(chartCenter.x + 0.08f, chartCenter.y + 0.245f, chartCenter.z + 0.01f)
+            HighTechMode.BIG_BOARD_GALLERY -> Vec3(chartCenter.x - 0.03f, chartCenter.y + 0.250f, chartCenter.z + 0.01f)
         }
         val priceAxisPos = when (mode) {
-            // Sits crisply at x=+0.312m, y=1.685m cleanly ABOVE the inner right obsidian tower (capped at 1.52m)
-            HighTechMode.OBSIDIAN_SKYLINE -> Vec3(chartCenter.x + 0.312f, chartCenter.y + 0.015f, chartCenter.z + 0.008f)
-            HighTechMode.VOLUMETRIC_CONSOLE -> Vec3(chartCenter.x + 0.335f, chartCenter.y, chartCenter.z + 0.008f)
-            HighTechMode.HOLOGRAPHIC_OBSERVATORY -> Vec3(chartCenter.x + 0.335f, chartCenter.y + 0.030f, chartCenter.z + 0.008f)
+            // Sits crisply at x=+0.312m, y=1.685m cleanly ABOVE the inner right tower (capped at 1.52m)
+            HighTechMode.NYSE_1994_HALL -> Vec3(chartCenter.x + 0.312f, chartCenter.y + 0.015f, chartCenter.z + 0.008f)
+            HighTechMode.TICKER_DESK -> Vec3(chartCenter.x + 0.335f, chartCenter.y, chartCenter.z + 0.008f)
+            HighTechMode.BIG_BOARD_GALLERY -> Vec3(chartCenter.x + 0.335f, chartCenter.y + 0.030f, chartCenter.z + 0.008f)
         }
 
         return V9StageLayout(

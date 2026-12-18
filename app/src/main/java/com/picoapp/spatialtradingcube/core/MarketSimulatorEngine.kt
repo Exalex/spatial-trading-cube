@@ -740,24 +740,32 @@ class MarketSimulatorEngine(
         const val DEFAULT_WARMUP_FRAMES: Int = 32
 
         /**
-         * V4 Concept B 12-Slot Global + Crypto Obsidian Vault Catalog:
-         * - Slots 0–3: Binance Crypto (BTC-USDT, ETH-USDT, SOL-USDT, BNB-USDT)
-         * - Slots 4–7: US Equities via Tencent Finance (NVDA, AAPL, TSLA, MSFT)
-         * - Slots 8–11: HK & CN Flagships via Tencent Finance (00700.HK, 09988.HK, 600519.SH, 000001.SH)
+         * V11 18-Slot Global Exchange Catalog (2 Crypto + 8 US Megacaps + 3 US Indices + 2 HK + 3 A-Share Indices):
+         * - Slots 0–1 : Crypto (BTC-USDT, ETH-USDT)
+         * - Slots 2–9 : US Equities (NVDA, AAPL, MSFT, TSLA, META, AMZN, GOOGL, AVGO)
+         * - Slots 10–12: US Indices (SPX 标普500, IXIC 纳斯达克, DJI 道琼斯)
+         * - Slots 13–14: HK Stock & Index (HSI 恒生指数, 00700.HK 腾讯控股)
+         * - Slots 15–17: A-Share Indices (000001.SH 上证指数, 399001.SZ 深证成指, 000300.SH 沪深300)
          */
         val SYMBOL_CATALOG: List<SymbolSpec> = listOf(
-            SymbolSpec("BTC-USDT", "Bitcoin / USDT", "比特币", "crypto", "Binance Public", 94250.0, 1.0, 2, 18_500_000.0, 14.0, "CRYPTO"),
-            SymbolSpec("ETH-USDT", "Ethereum / USDT", "以太坊", "crypto", "Binance Public", 3420.0, 0.1, 2, 9_600_000.0, 18.0, "CRYPTO"),
-            SymbolSpec("SOL-USDT", "Solana / USDT", "索拉纳", "crypto", "Binance Public", 214.80, 0.05, 2, 6_400_000.0, 24.0, "CRYPTO"),
-            SymbolSpec("BNB-USDT", "BNB / USDT", "币安币", "crypto", "Binance Public", 648.50, 0.1, 2, 3_800_000.0, 15.0, "CRYPTO"),
+            SymbolSpec("BTC-USDT", "Bitcoin / USDT", "比特币", "crypto", "OKX/Gate · Public", 94250.0, 1.0, 2, 18_500_000.0, 14.0, "CRYPTO"),
+            SymbolSpec("ETH-USDT", "Ethereum / USDT", "以太坊", "crypto", "OKX/Gate · Public", 3420.0, 0.1, 2, 9_600_000.0, 18.0, "CRYPTO"),
             SymbolSpec("NVDA", "NVIDIA Corp.", "英伟达", "equity", "NASDAQ · Tencent", 138.40, 0.02, 2, 24_000_000.0, 12.0, "US"),
             SymbolSpec("AAPL", "Apple Inc.", "苹果", "equity", "NASDAQ · Tencent", 229.60, 0.02, 2, 15_800_000.0, 8.0, "US"),
-            SymbolSpec("TSLA", "Tesla Inc.", "特斯拉", "equity", "NASDAQ · Tencent", 346.20, 0.05, 2, 19_400_000.0, 20.0, "US"),
             SymbolSpec("MSFT", "Microsoft Corp.", "微软", "equity", "NASDAQ · Tencent", 432.80, 0.05, 2, 12_900_000.0, 7.0, "US"),
+            SymbolSpec("TSLA", "Tesla Inc.", "特斯拉", "equity", "NASDAQ · Tencent", 346.20, 0.05, 2, 19_400_000.0, 20.0, "US"),
+            SymbolSpec("META", "Meta Platforms", "Meta", "equity", "NASDAQ · Tencent", 704.00, 0.1, 2, 12_400_000.0, 11.0, "US"),
+            SymbolSpec("AMZN", "Amazon.com Inc.", "亚马逊", "equity", "NASDAQ · Tencent", 258.80, 0.05, 2, 13_800_000.0, 9.0, "US"),
+            SymbolSpec("GOOGL", "Alphabet Inc. Class A", "谷歌-A", "equity", "NASDAQ · Tencent", 277.90, 0.05, 2, 11_600_000.0, 8.0, "US"),
+            SymbolSpec("AVGO", "Broadcom Inc.", "博通", "equity", "NASDAQ · Tencent", 380.50, 0.1, 2, 9_900_000.0, 13.0, "US"),
+            SymbolSpec("SPX", "S&P 500 Index", "标普500", "index", "NYSE/CME · Tencent", 7160.0, 0.1, 2, 42_000_000.0, 5.0, "US"),
+            SymbolSpec("IXIC", "NASDAQ Composite", "纳斯达克", "index", "NASDAQ · Tencent", 24294.0, 0.1, 2, 38_000_000.0, 6.0, "US"),
+            SymbolSpec("DJI", "Dow Jones Industrial Average", "道琼斯", "index", "NYSE · Tencent", 48850.0, 0.1, 2, 26_000_000.0, 4.0, "US"),
+            SymbolSpec("HSI", "Hang Seng Index", "恒生指数", "index", "HKEX · Tencent", 21872.0, 0.1, 2, 24_000_000.0, 8.0, "HK"),
             SymbolSpec("00700.HK", "Tencent Holdings", "腾讯控股", "equity", "HKEX · Tencent", 418.60, 0.2, 2, 14_200_000.0, 11.0, "HK"),
-            SymbolSpec("09988.HK", "Alibaba Group", "阿里巴巴", "equity", "HKEX · Tencent", 92.40, 0.05, 2, 10_600_000.0, 14.0, "HK"),
-            SymbolSpec("600519.SH", "Kweichow Moutai", "贵州茅台", "equity", "SSE · Tencent", 1548.00, 0.1, 2, 11_800_000.0, 9.0, "CN"),
-            SymbolSpec("000001.SH", "SSE Composite", "上证指数", "index", "SSE · Tencent", 3386.50, 0.1, 2, 32_000_000.0, 6.0, "CN"),
+            SymbolSpec("000001.SH", "SSE Composite", "上证指数", "index", "SSE · Tencent", 3616.0, 0.1, 2, 32_000_000.0, 6.0, "CN"),
+            SymbolSpec("399001.SZ", "SZSE Component", "深证成指", "index", "SZSE · Tencent", 10813.0, 0.1, 2, 28_000_000.0, 7.0, "CN"),
+            SymbolSpec("000300.SH", "CSI 300 Index", "沪深300", "index", "CSI · Tencent", 3992.0, 0.1, 2, 30_000_000.0, 6.0, "CN"),
         )
 
         private val SYMBOL_INDEX: Map<String, SymbolSpec> = SYMBOL_CATALOG.associateBy { it.symbol }

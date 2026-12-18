@@ -163,8 +163,8 @@ object KlineIndicatorCalculator {
         targetBars: Int = 60,
     ): KlineSeriesData {
         val spec = MarketSimulatorEngine.symbolSpec(snapshot.symbol)
-        val isCrypto = spec.category == "crypto"
-        val timeframe = if (isCrypto) "15m" else "60D"
+            val isCrypto = spec.category == "crypto"
+            val timeframe = if (isCrypto) "15m" else "60D"
         val intervalMs = if (isCrypto) 15L * 60_000L else 86_400_000L
         val fmt = if (isCrypto) TIME_LABEL_FMT else DAY_LABEL_FMT
 

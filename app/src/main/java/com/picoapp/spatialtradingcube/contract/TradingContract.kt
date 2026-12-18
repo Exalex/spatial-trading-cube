@@ -41,8 +41,8 @@ object TradingConstants {
     const val WING_AZIMUTH_DEG: Float = 35f
     const val EYE_PITCH_DEG: Float = -8f
 
-    // V4 Concept B: 12-Slot Tiered Obsidian Crystal Vault (2 rows × 6 slots)
-    const val VAULT_SLOT_COUNT: Int = 12
+    // V11: 18-Slot Global Exchange Catalog (2 Crypto + 8 US Megacaps + 3 US Indices + 1 HK Stock + 1 HK Index + 3 A-Share Indices)
+    const val VAULT_SLOT_COUNT: Int = 18
     const val VAULT_ROWS: Int = 2
     const val VAULT_COLS: Int = 6
     const val VAULT_COL_SPACING_M: Float = 0.100f
@@ -78,7 +78,7 @@ object TradingConstants {
     const val SCULPTURE_CANDLE_COUNT: Int = 48
     const val CANYON_RIDGE_SEGMENTS: Int = 10
 
-    // V9 Approved High-Tech Luxury 3-Mode Terminal (OBSIDIAN_SKYLINE + VOLUMETRIC_CONSOLE + HOLOGRAPHIC_OBSERVATORY)
+    // V9 Approved High-Tech Luxury 3-Mode Terminal (now mapped to V11 1990s NYSE Retro Hall modes)
     const val V9_CANDLE_COUNT: Int = 44
     const val V9_SAPPHIRE_STEP_COUNT: Int = 12
     val V9_SKYLINE_BRIDGE_ANCHOR: Vec3 = Vec3(x = 0.0f, y = 1.36f, z = -1.08f)
@@ -121,6 +121,8 @@ object TradingConstants {
 object AssetManifest {
     const val ASSET_URI_PREFIX: String = "asset://"
     const val STUDIO_HDR_ENVMAP: String = "envmaps/vault_studio.hdr"
+    const val RETRO_EXCHANGE_HDR_ENVMAP: String = "envmaps/cn2006_brokerage.hdr"
+    const val CN2006_BROKERAGE_HDR_ENVMAP: String = "envmaps/cn2006_brokerage.hdr"
 
     fun toAssetUri(relativePath: String): String =
         if (relativePath.startsWith(ASSET_URI_PREFIX)) relativePath else "$ASSET_URI_PREFIX$relativePath"
@@ -216,6 +218,18 @@ object AssetManifest {
         const val V9_GRID_HAIRLINE = "models/v9_grid_hairline.glb"
         const val V9_LIVE_LASER_CYAN = "models/v9_live_laser_cyan.glb"
 
+        // V12 Photorealistic ~2006 Chinese Securities Brokerage Hall PBR GLBs (embedded Albedo/Normal/ORM/Emissive)
+        const val CN2006_BROKERAGE_HALL = "models/cn2006_brokerage_hall.glb"
+        const val CN2006_TRADER_DESK = "models/cn2006_trader_desk.glb"
+
+        // Legacy V11 constants preserved for source compatibility
+        const val RETRO_EXCHANGE_SHELL = CN2006_BROKERAGE_HALL
+        const val RETRO_NYSE_PODIUM = CN2006_BROKERAGE_HALL
+        const val RETRO_SPECIALIST_DESK = CN2006_TRADER_DESK
+        const val RETRO_TRADING_PIT = CN2006_BROKERAGE_HALL
+        const val RETRO_CRT_MONITOR = CN2006_TRADER_DESK
+        const val RETRO_BIG_BOARD_FRAME = CN2006_BROKERAGE_HALL
+
         val V9_ALL: List<String> = listOf(
             SKYLINE_TITANIUM_ARC,
             SKYLINE_PRISM_EMERALD,
@@ -234,6 +248,8 @@ object AssetManifest {
             V9_VOL_BAR_METAL,
             V9_GRID_HAIRLINE,
             V9_LIVE_LASER_CYAN,
+            CN2006_BROKERAGE_HALL,
+            CN2006_TRADER_DESK,
         )
 
         val ALL: List<String> = V9_ALL
@@ -299,21 +315,24 @@ data class SculpturePinAnchors(
     val pocPrice: Double,
 )
 
-/** V9 Approved High-Tech Luxury Spatial Terminal Modes (Zero Pastel, Zero 2D Monitor Frames!) */
+/** V12 ~2006 Chinese Securities Brokerage Hall Modes (Trading Hall / Front Trader Desk / Night LED Focus) */
 enum class HighTechMode(
     val labelZh: String,
     val demoKey: String,
 ) {
-    OBSIDIAN_SKYLINE("黑曜石天际线", "skyline"),
-    VOLUMETRIC_CONSOLE("阶梯全息台", "console"),
-    HOLOGRAPHIC_OBSERVATORY("双层观测台", "observatory");
+    NYSE_1994_HALL("营业部大厅", "skyline"),
+    TICKER_DESK("前排看盘座", "console"),
+    BIG_BOARD_GALLERY("夜间大屏", "observatory");
 
     companion object {
         fun fromDemoKey(key: String?): HighTechMode? {
             val normalized = key?.trim()?.lowercase().orEmpty()
             if (normalized.isEmpty()) return null
-            return entries.firstOrNull {
-                it.demoKey == normalized || it.name.equals(normalized, ignoreCase = true)
+            return when (normalized) {
+                "skyline", "hall", "nyse", "retro", "brokerage", "cn2006", "nyse_1994_hall" -> NYSE_1994_HALL
+                "console", "desk", "ticker", "crt", "ticker_desk" -> TICKER_DESK
+                "observatory", "gallery", "board", "night", "dark", "focus", "big_board_gallery" -> BIG_BOARD_GALLERY
+                else -> entries.firstOrNull { it.name.equals(normalized, ignoreCase = true) }
             }
         }
     }
@@ -326,11 +345,12 @@ enum class KlineTimeframe(
     val okxBar: String,
     val gateInterval: String,
     val tencentPeriod: String,
+    val binanceInterval: String = "15m",
 ) {
-    M15("15m", "15分", "15m", "15m", "day"),
-    H1("1H", "1小时", "1H", "1h", "day"),
-    H4("4H", "4小时", "4H", "4h", "week"),
-    D1("1D", "日K", "1D", "1d", "day");
+    M15("15m", "15分", "15m", "15m", "day", "15m"),
+    H1("1H", "1小时", "1H", "1h", "day", "1h"),
+    H4("4H", "4小时", "4H", "4h", "week", "4h"),
+    D1("1D", "日K", "1D", "1d", "day", "1d");
 
     companion object {
         fun fromCode(code: String?): KlineTimeframe =
@@ -347,7 +367,7 @@ object SpatialContainerIds {
     const val EXTRA_SYMBOL: String = "symbol"
     const val EXTRA_ROW_SLOT: String = "row_slot"
     const val MAX_VOLUMETRIC_WINDOWS: Int = 4
-    val OVERHEAD_ROW_PRESET_SYMBOLS: List<String> = listOf("BTC-USDT", "NVDA", "TSLA")
+    val OVERHEAD_ROW_PRESET_SYMBOLS: List<String> = listOf("NVDA", "HSI", "SPX")
 }
 
 /** V10 Pure-JVM Real-Time Technical Structure & Attribution Report (strictly read-only, non-advisory) */
@@ -410,6 +430,8 @@ enum class LiveFeedSource(val badgeZh: String) {
     LIVE_OKX("LIVE OKX"),
     LIVE_GATE("LIVE Gate"),
     LIVE_BINANCE("LIVE Binance"),
+    LIVE_EASTMONEY("LIVE 东方财富"),
+    LIVE_SINA("LIVE 新浪财经"),
     SIMULATED("SIM 仿真"),
 }
 
@@ -526,8 +548,8 @@ enum class SubscriptionTier(
     val dailyAiQuota: Int,
 ) {
     FREE(refreshIntervalMs = 1000L, maxSymbols = 3, dailyAiQuota = 3),
-    PRO(refreshIntervalMs = 100L, maxSymbols = 12, dailyAiQuota = Int.MAX_VALUE),
-    ELITE(refreshIntervalMs = 100L, maxSymbols = 12, dailyAiQuota = Int.MAX_VALUE),
+    PRO(refreshIntervalMs = 100L, maxSymbols = 18, dailyAiQuota = Int.MAX_VALUE),
+    ELITE(refreshIntervalMs = 100L, maxSymbols = 18, dailyAiQuota = Int.MAX_VALUE),
 }
 
 /** On-demand anomaly injection types */
@@ -762,13 +784,13 @@ data class TradingUiState(
     val pullOutAnimSeq: Long = 0L,
     // V5 Institutional 60-Candle Real K-Line + 3-Window Panoramic Gallery state
     val klineSeries: Map<String, KlineSeriesData> = emptyMap(),
-    val featuredWindowSlots: List<Int> = listOf(4, 0, 8), // Left=NVDA(4), Center=BTC-USDT(0), Right=00700.HK(8)
+    val featuredWindowSlots: List<Int> = listOf(2, 0, 10), // Left=NVDA(2), Center=BTC-USDT(0), Right=SPX(10)
     // V7 Live-Switchable 4-Theme Spatial Art Direction (preserved for compatibility)
     val artTheme: SpatialArtTheme = SpatialArtTheme.TITANIUM_VAULT,
     // V8 Zero-Screen Pure-3D Spatial Sculpture Mode (preserved for compatibility)
     val sculptureMode: SculptureMode = SculptureMode.CANYON_RIVER,
     // V9 Approved High-Tech Luxury Spatial Terminal Mode
-    val highTechMode: HighTechMode = HighTechMode.OBSIDIAN_SKYLINE,
+    val highTechMode: HighTechMode = HighTechMode.NYSE_1994_HALL,
     // V10 Shared Space Multi-Window & Technical Attribution State
     val selectedTimeframe: KlineTimeframe = KlineTimeframe.M15,
     val openVolumetricSymbols: List<String> = listOf("BTC-USDT"),

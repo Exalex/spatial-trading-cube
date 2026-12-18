@@ -28,13 +28,13 @@ class VaultPersistenceStoreTest {
         val dir = tempFolder.newFolder("vault_persist")
         val store = VaultPersistenceStore.forDirectory(dir)
 
-        val slabs = (0 until 12).map { i ->
-            val pulled = (i == 0 || i == 4 || i == 8)
+        val slabs = (0 until 18).map { i ->
+            val pulled = (i == 0 || i == 2 || i == 14)
             PersistedSlabPose(
                 slotIndex = i,
                 symbol = MarketSimulatorEngine.SYMBOL_CATALOG[i].symbol,
                 isPulledOut = pulled,
-                customPos = if (pulled) Vec3(-0.30f + i * 0.08f, 1.48f, -0.96f) else null,
+                customPos = if (pulled) Vec3(-0.30f + i * 0.05f, 1.48f, -0.96f) else null,
                 customRot = if (pulled) Quat4(0.02f, 0.14f, -0.01f, 0.99f) else null,
                 anchorUuid = if (pulled) "anchor-slab-$i" else null,
             )
@@ -43,7 +43,7 @@ class VaultPersistenceStoreTest {
         val original = PersistedVaultSnapshot(
             version = PersistedVaultSnapshot.SCHEMA_VERSION,
             presentationMode = VaultPresentationMode.FLOATING_WINDOWS,
-            activeSlotIndex = 4,
+            activeSlotIndex = 2,
             vaultPose = VaultWorldPose(
                 pos = Vec3(0.12f, 1.22f, -1.08f),
                 rot = Quat4(0.0f, 0.087f, 0.0f, 0.996f),
@@ -64,7 +64,7 @@ class VaultPersistenceStoreTest {
         val restored = store.load()
         assertNotNull(restored)
         assertEquals(VaultPresentationMode.FLOATING_WINDOWS, restored!!.presentationMode)
-        assertEquals(4, restored.activeSlotIndex)
+        assertEquals(2, restored.activeSlotIndex)
         assertEquals(1_765_000_123_456L, restored.savedAtMs)
         assertEquals(0.12f, restored.vaultPose.pos.x, 1e-4f)
         assertEquals(1.22f, restored.vaultPose.pos.y, 1e-4f)
@@ -72,13 +72,13 @@ class VaultPersistenceStoreTest {
         assertEquals(0.087f, restored.vaultPose.rot.y, 1e-4f)
         assertEquals("anchor-vault-main", restored.vaultPose.anchorUuid)
 
-        assertEquals(12, restored.slabs.size)
-        val slab4 = restored.slabs[4]
-        assertTrue(slab4.isPulledOut)
-        assertEquals("NVDA", slab4.symbol)
-        assertEquals("anchor-slab-4", slab4.anchorUuid)
-        assertNotNull(slab4.customPos)
-        assertEquals(1.48f, slab4.customPos!!.y, 1e-4f)
+        assertEquals(18, restored.slabs.size)
+        val slab2 = restored.slabs[2]
+        assertTrue(slab2.isPulledOut)
+        assertEquals("NVDA", slab2.symbol)
+        assertEquals("anchor-slab-2", slab2.anchorUuid)
+        assertNotNull(slab2.customPos)
+        assertEquals(1.48f, slab2.customPos!!.y, 1e-4f)
         assertFalse(restored.slabs[1].isPulledOut)
         assertNull(restored.slabs[1].customPos)
     }
@@ -103,13 +103,13 @@ class VaultPersistenceStoreTest {
             persistence = persistence,
         )
         session1.dispatch(TradingAction.SetPresentationMode(VaultPresentationMode.LEVITATING_HALO))
-        session1.dispatch(TradingAction.PullOutSlab(slotIndex = 8)) // 00700.HK
+        session1.dispatch(TradingAction.PullOutSlab(slotIndex = 14)) // 00700.HK
         session1.dispatch(
             TradingAction.UpdateSlabPose(
-                slotIndex = 8,
+                slotIndex = 14,
                 pos = Vec3(0.35f, 1.56f, -0.94f),
                 rot = Quat4(0f, -0.15f, 0f, 0.988f),
-                anchorUuid = "slab-8-uuid",
+                anchorUuid = "slab-14-uuid",
             ),
         )
         session1.dispatch(
@@ -131,11 +131,11 @@ class VaultPersistenceStoreTest {
         assertEquals(1.38f, restored.vaultPose.pos.y, 1e-4f)
         assertEquals("vault-uuid", restored.vaultPose.anchorUuid)
 
-        val slot8 = restored.vaultSlots[8]
-        assertTrue(slot8.isPulledOut)
-        assertEquals("00700.HK", slot8.symbol)
-        assertEquals(0.35f, slot8.customPos!!.x, 1e-4f)
-        assertEquals("slab-8-uuid", slot8.anchorUuid)
+        val slot14 = restored.vaultSlots[14]
+        assertTrue(slot14.isPulledOut)
+        assertEquals("00700.HK", slot14.symbol)
+        assertEquals(0.35f, slot14.customPos!!.x, 1e-4f)
+        assertEquals("slab-14-uuid", slot14.anchorUuid)
     }
 
     @Test
@@ -231,11 +231,11 @@ class VaultPersistenceStoreTest {
         val dir = tempFolder.newFolder("hightech_mode_persist")
         val persistence = VaultPersistenceStore.forDirectory(dir)
 
-        // 1. Direct snapshot round-trip for VOLUMETRIC_CONSOLE
+        // 1. Direct snapshot round-trip for TICKER_DESK
         val snap = PersistedVaultSnapshot(
             version = PersistedVaultSnapshot.SCHEMA_VERSION,
             presentationMode = VaultPresentationMode.DESK_SCULPTURE,
-            highTechMode = HighTechMode.VOLUMETRIC_CONSOLE,
+            highTechMode = HighTechMode.TICKER_DESK,
             activeSlotIndex = 0,
             vaultPose = VaultWorldPose(pos = Vec3(0f, 1.36f, -1.08f), rot = Quat4()),
             slabs = emptyList(),
@@ -244,29 +244,35 @@ class VaultPersistenceStoreTest {
         assertTrue(persistence.save(snap))
         val loadedSnap = persistence.load()
         assertNotNull(loadedSnap)
-        assertEquals(HighTechMode.VOLUMETRIC_CONSOLE, loadedSnap!!.highTechMode)
+        assertEquals(HighTechMode.TICKER_DESK, loadedSnap!!.highTechMode)
 
-        // 2. Backwards compatibility: legacy JSON without "highTechMode" defaults to OBSIDIAN_SKYLINE
+        // 2. Backwards compatibility: legacy JSON without "highTechMode" defaults to NYSE_1994_HALL
         val legacyFile = File(dir, VaultPersistenceStore.DEFAULT_FILE_NAME)
         legacyFile.writeText(
             """{"version":1,"presentationMode":"DESK_SCULPTURE","artTheme":"TITANIUM_VAULT","sculptureMode":"CANYON_RIVER","activeSlotIndex":0,"savedAtMs":300,"vaultPose":{"pos":{"x":0.0,"y":1.36,"z":-1.08},"rot":{"x":0.0,"y":0.0,"z":0.0,"w":1.0},"anchorUuid":null},"slabs":[]}""",
         )
         val legacyLoaded = persistence.load()
         assertNotNull(legacyLoaded)
-        assertEquals(HighTechMode.OBSIDIAN_SKYLINE, legacyLoaded!!.highTechMode)
+        assertEquals(HighTechMode.NYSE_1994_HALL, legacyLoaded!!.highTechMode)
 
-        // 3. Cold-restart TradingStore persists and restores HOLOGRAPHIC_OBSERVATORY
+        // 2b. Legacy V9 mode name "VOLUMETRIC_CONSOLE" migrates to TICKER_DESK
+        legacyFile.writeText(
+            """{"version":1,"presentationMode":"DESK_SCULPTURE","highTechMode":"VOLUMETRIC_CONSOLE","activeSlotIndex":0,"savedAtMs":301,"vaultPose":{"pos":{"x":0.0,"y":1.36,"z":-1.08},"rot":{"x":0.0,"y":0.0,"z":0.0,"w":1.0},"anchorUuid":null},"slabs":[]}""",
+        )
+        assertEquals(HighTechMode.TICKER_DESK, persistence.load()!!.highTechMode)
+
+        // 3. Cold-restart TradingStore persists and restores BIG_BOARD_GALLERY
         val session1 = TradingStore(
             simulator = MarketSimulatorEngine(seed = 20261216L, warmupFrames = 6),
             persistence = persistence,
         )
-        session1.dispatch(TradingAction.SetHighTechMode(HighTechMode.HOLOGRAPHIC_OBSERVATORY))
-        assertEquals(HighTechMode.HOLOGRAPHIC_OBSERVATORY, session1.state.value.highTechMode)
+        session1.dispatch(TradingAction.SetHighTechMode(HighTechMode.BIG_BOARD_GALLERY))
+        assertEquals(HighTechMode.BIG_BOARD_GALLERY, session1.state.value.highTechMode)
 
         val session2 = TradingStore(
             simulator = MarketSimulatorEngine(seed = 20261216L, warmupFrames = 6),
             persistence = persistence,
         )
-        assertEquals(HighTechMode.HOLOGRAPHIC_OBSERVATORY, session2.state.value.highTechMode)
+        assertEquals(HighTechMode.BIG_BOARD_GALLERY, session2.state.value.highTechMode)
     }
 }

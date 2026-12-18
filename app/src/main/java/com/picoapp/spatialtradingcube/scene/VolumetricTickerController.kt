@@ -639,9 +639,10 @@ class VolumetricTickerController(
             rig.wick.enabled = true
             rig.volBar.enabled = true
             val showBody = !bar.isLive
-            rig.emerald?.enabled = showBody && bar.isBull
-            rig.ruby?.enabled = showBody && !bar.isBull
-            val activeCandle = if (!showBody) null else if (bar.isBull) rig.emerald else rig.ruby
+            // V12: Unified Chinese Stock Market Convention (Red = Up, Green = Down)
+            rig.ruby?.enabled = showBody && bar.isBull
+            rig.emerald?.enabled = showBody && !bar.isBull
+            val activeCandle = if (!showBody) null else if (bar.isBull) rig.ruby else rig.emerald
             activeCandle?.components?.get<TransformComponent>()?.apply {
                 position = Vector3(bar.x, bar.bodyCenterY, VolumetricChartMath.WICK_Z)
                 eulerAngles = EulerAngles(0f, 0f, 0f)

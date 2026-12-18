@@ -28,9 +28,9 @@ class MarketSimulatorEngineTest {
     }
 
     @Test
-    fun orderBookIsWellFormedAndFiniteAcrossAllTwelveSymbols() {
+    fun orderBookIsWellFormedAndFiniteAcrossAllEighteenSymbols() {
         val sim = MarketSimulatorEngine(seed = 99L, symbols = MarketSimulatorEngine.PRO_WATCHLIST, warmupFrames = 6)
-        assertEquals(12, sim.getAllSymbols().size)
+        assertEquals(18, sim.getAllSymbols().size)
         repeat(5) { sim.tickAll() }
         for (sym in sim.getAllSymbols()) {
             val s = sim.getSnapshot(sym)!!
@@ -120,23 +120,25 @@ class MarketSimulatorEngineTest {
     }
 
     @Test
-    fun tierWatchlistsMatchFreeThreeSymbolOneSecondVsProTwelveSymbolHundredMs() {
+    fun tierWatchlistsMatchFreeThreeSymbolOneSecondVsProEighteenSymbolHundredMs() {
         assertEquals(3, MarketSimulatorEngine.FREE_WATCHLIST.size)
         assertEquals(listOf("BTC-USDT", "ETH-USDT", "NVDA"), MarketSimulatorEngine.FREE_WATCHLIST)
-        assertEquals(12, MarketSimulatorEngine.PRO_WATCHLIST.size)
-        assertEquals(12, MarketSimulatorEngine.PRO_WATCHLIST.distinct().size)
+        assertEquals(18, MarketSimulatorEngine.PRO_WATCHLIST.size)
+        assertEquals(18, MarketSimulatorEngine.PRO_WATCHLIST.distinct().size)
         assertEquals(MarketSimulatorEngine.FREE_WATCHLIST, MarketSimulatorEngine.watchlistForTier(SubscriptionTier.FREE))
         assertEquals(MarketSimulatorEngine.PRO_WATCHLIST, MarketSimulatorEngine.watchlistForTier(SubscriptionTier.PRO))
         assertEquals(MarketSimulatorEngine.PRO_WATCHLIST, MarketSimulatorEngine.watchlistForTier(SubscriptionTier.ELITE))
+        assertTrue("SPX & HSI & 000001.SH indices must be in Pro catalog", listOf("SPX", "IXIC", "DJI", "HSI", "000001.SH", "399001.SZ", "000300.SH").all { it in MarketSimulatorEngine.PRO_WATCHLIST })
+        assertTrue("US megacaps must be present", listOf("NVDA", "AAPL", "MSFT", "TSLA", "META", "AMZN", "GOOGL", "AVGO").all { it in MarketSimulatorEngine.PRO_WATCHLIST })
 
         assertEquals(3, MarketSimulatorEngine.clampSymbolsForTier(MarketSimulatorEngine.PRO_WATCHLIST, SubscriptionTier.FREE).size)
-        assertEquals(12, MarketSimulatorEngine.clampSymbolsForTier(MarketSimulatorEngine.PRO_WATCHLIST, SubscriptionTier.PRO).size)
+        assertEquals(18, MarketSimulatorEngine.clampSymbolsForTier(MarketSimulatorEngine.PRO_WATCHLIST, SubscriptionTier.PRO).size)
         assertEquals(2, MarketSimulatorEngine.clampSymbolsForTier(listOf("BTC-USDT", "BTC-USDT", "NVDA"), SubscriptionTier.FREE).size)
 
         assertEquals(1000L, SubscriptionTier.FREE.refreshIntervalMs)
         assertEquals(3, SubscriptionTier.FREE.maxSymbols)
         assertEquals(100L, SubscriptionTier.PRO.refreshIntervalMs)
-        assertEquals(12, SubscriptionTier.PRO.maxSymbols)
+        assertEquals(18, SubscriptionTier.PRO.maxSymbols)
         assertEquals(100L, SubscriptionTier.ELITE.refreshIntervalMs)
         assertEquals(3, SubscriptionTier.FREE.dailyAiQuota)
     }

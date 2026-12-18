@@ -157,9 +157,9 @@ class TradingStoreTest {
         assertFalse(store.state.value.sfxEnabled)
         assertFalse(store.state.value.bgmEnabled)
 
-        // Switch symbol to SOL-USDT in Pro, then downgrade to Free -> clamps to Free 3-symbol watchlist
-        store.dispatch(TradingAction.SelectSymbol(WingSlot.RIGHT, "SOL-USDT"))
-        assertEquals("SOL-USDT", store.state.value.rightCube.symbol)
+        // Switch symbol to META in Pro, then downgrade to Free -> clamps to Free 3-symbol watchlist
+        store.dispatch(TradingAction.SelectSymbol(WingSlot.RIGHT, "META"))
+        assertEquals("META", store.state.value.rightCube.symbol)
         store.dispatch(TradingAction.SetTier(SubscriptionTier.FREE))
         assertEquals(SubscriptionTier.FREE, store.state.value.tier)
         assertTrue(store.state.value.rightCube.symbol in MarketSimulatorEngine.FREE_WATCHLIST)
@@ -215,21 +215,24 @@ class TradingStoreTest {
     @Test
     fun handlesSetHighTechModeAcrossAll3ModesAndDemoKeyLookup() {
         val store = createStore()
-        assertEquals(HighTechMode.OBSIDIAN_SKYLINE, store.state.value.highTechMode)
+        assertEquals(HighTechMode.NYSE_1994_HALL, store.state.value.highTechMode)
 
         for (mode in listOf(
-            HighTechMode.VOLUMETRIC_CONSOLE,
-            HighTechMode.HOLOGRAPHIC_OBSERVATORY,
-            HighTechMode.OBSIDIAN_SKYLINE,
+            HighTechMode.TICKER_DESK,
+            HighTechMode.BIG_BOARD_GALLERY,
+            HighTechMode.NYSE_1994_HALL,
         )) {
             store.dispatch(TradingAction.SetHighTechMode(mode))
             assertEquals(mode, store.state.value.highTechMode)
             assertEquals(AssetManifest.Audio.SFX_UI_CLICK, store.state.value.lastAudioCue?.assetPath)
         }
 
-        assertEquals(HighTechMode.OBSIDIAN_SKYLINE, HighTechMode.fromDemoKey("skyline"))
-        assertEquals(HighTechMode.VOLUMETRIC_CONSOLE, HighTechMode.fromDemoKey("console"))
-        assertEquals(HighTechMode.HOLOGRAPHIC_OBSERVATORY, HighTechMode.fromDemoKey("observatory"))
+        assertEquals(HighTechMode.NYSE_1994_HALL, HighTechMode.fromDemoKey("skyline"))
+        assertEquals(HighTechMode.NYSE_1994_HALL, HighTechMode.fromDemoKey("hall"))
+        assertEquals(HighTechMode.TICKER_DESK, HighTechMode.fromDemoKey("console"))
+        assertEquals(HighTechMode.TICKER_DESK, HighTechMode.fromDemoKey("desk"))
+        assertEquals(HighTechMode.BIG_BOARD_GALLERY, HighTechMode.fromDemoKey("observatory"))
+        assertEquals(HighTechMode.BIG_BOARD_GALLERY, HighTechMode.fromDemoKey("gallery"))
         assertNull(HighTechMode.fromDemoKey("invalid"))
     }
 }
