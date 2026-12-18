@@ -45,7 +45,7 @@ build:
   # Required: public | private
   repo_visibility: "public"
   # Optional for CLI (defaults to local git HEAD); required for web form: 40-char commit SHA
-  commit_sha: ""
+  commit_sha: "c1cb541ab7c87b3dabd129d6169f0ab1b99de5c7"
   # Required: android_spatial | unity | ue | godot | custom
   tech_stack: "android_spatial"
   # Required: Claude Code | Codex CLI | Cursor | GitHub Copilot | Trae CLI | Antigravity CLI | custom
