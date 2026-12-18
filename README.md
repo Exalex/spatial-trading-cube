@@ -1,7 +1,7 @@
-# 💎 仿真交易室 MR · 官方空间 MR 多窗口 3D 盯盘 × 2006 证券营业部仿真大厅彩蛋（V13.1）
+# 💎 仿真交易室 MR · 官方空间 MR 多窗口 3D 盯盘 × 2006 证券营业部仿真大厅彩蛋（V13.2）
 
 > **【PICO Space Program 参赛作品】**  
-> **PICO Space Pro (PICO OS 6) 原生 Shared Space MR 多窗口盯盘 + 沉浸彩蛋** · Package: `com.picoapp.spatialtradingcube` (`13.1.0`)  
+> **PICO Space Pro (PICO OS 6) 原生 Shared Space MR 多窗口盯盘 + 沉浸彩蛋** · Package: `com.picoapp.spatialtradingcube` (`13.2.0`)  
 > **技术栈**: PICO CLI + **PICO Spatial SDK `6.3.4`** (`Kotlin` + `Jetpack Compose Spatial` + `Form.Volumetric` 多窗 3D ECS PBR + `ObjectAudioComponent` 空间音频 + `WorldAnchor` 6DoF 持久化)  
 > **主体功能**: PICO 官方 Shared Space 空间里的 MR 多窗口盯盘（桌边控台 + 4 扇独立 3D 立体 K 线体积挂件窗 + 异动归因副窗）
 > **沉浸彩蛋（COS 游戏）**: 一键切入 2006 中国证券营业部黑底红绿 LED 仿真大厅（5.53m×1.61m 大屏 + 前排看盘座双 CRT + 夜间大屏）

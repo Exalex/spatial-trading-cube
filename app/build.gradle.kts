@@ -12,8 +12,8 @@ android {
         applicationId = "com.picoapp.spatialtradingcube"
         minSdk = 35
         targetSdk = 35
-        versionCode = 15
-        versionName = "13.1.0"
+        versionCode = 16
+        versionName = "13.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters.add("arm64-v8a") }

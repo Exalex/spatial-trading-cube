@@ -1,11 +1,10 @@
-VIDEO: d:\workspace\antiWorkspace\picoApp\projects\05-spatial-trading-cube\store-assets\promo_demo_1080p.mp4
-SIZE: 36032317 bytes (34.36 MB)
-DURATION: 24.0s @ 30fps 1920x1080 H.264 yuv420p + AAC 48kHz stereo (720 frames live WebGL2 3D rendered)
-FRAME act1_mr_main_body            t= 2.0s mean= 76.3 std=61.6 p95=184.7 clip>245= 0.2%
-FRAME act2_volumetric_kline_macro  t= 6.4s mean= 85.8 std=65.8 p95=211.3 clip>245= 0.3%
-FRAME act3_hall_wide_easter_egg    t=10.4s mean=151.8 std=84.9 p95=236.0 clip>245= 1.5%
-FRAME act4_led_board_closeup       t=14.0s mean= 44.4 std=64.8 p95=209.0 clip>245= 0.2%
-FRAME act5_night_dark_focus        t=18.6s mean=146.5 std=83.5 p95=233.3 clip>245= 0.3%
-FRAME act6_outro                   t=22.0s mean=145.6 std=85.7 p95=234.3 clip>245= 0.8%
+VIDEO: D:\workspace\antiWorkspace\picoApp\projects\05-spatial-trading-cube\store-assets\promo_demo_1080p.mp4
+SIZE: 11811752 bytes (11.26 MB)
+DURATION: 25.5s @ 30fps 1920x1080 H.264 yuv420p + AAC 48kHz stereo (REAL PICO OS 6 emulator captures, animated Ken Burns + HUD + ticker)
+FRAME act1_mr_main_body          t=  2.4s mean=110.3 std=66.4 p95=196.0 clip>245= 0.2%
+FRAME act2_overhead_row_3d       t=  8.4s mean=107.8 std=66.0 p95=195.0 clip>245= 0.2%
+FRAME act3_intel_alert_window    t= 14.2s mean=111.9 std=66.9 p95=198.7 clip>245= 0.3%
+FRAME act4_hall_easter_egg       t= 19.7s mean=104.6 std=66.3 p95=194.0 clip>245= 0.3%
+FRAME act5_outro                 t= 24.4s mean= 15.6 std=38.1 p95= 21.3 clip>245= 0.6%
 
 RESULT: QA PASS
